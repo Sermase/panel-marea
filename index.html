@@ -442,10 +442,14 @@ function calSheet() {
     (list.length ? list.map(evRow).join('') : '<div class="empty">Nada este día. Plan libre.</div>') + '</div></div>' +
     (EVDEMO ? '<div class="tag">Eventos de ejemplo · en el marco saldrá tu Google Calendar</div>' : '');
 }
+/* La clave secreta llega en la URL del marco (#k=...) y se recuerda en el propio aparato; nunca va en GitHub */
+let KEY = '';
+try { const m = location.hash.match(/k=([^&]+)/); if (m) { KEY = decodeURIComponent(m[1]); localStorage.setItem('panelKey', KEY); } else KEY = localStorage.getItem('panelKey') || ''; } catch (e) {}
 async function loadGoogle() {
-  if (!CONFIG.appsScriptUrl) { renderEvents(demoEvents(), true); return; }
+  if (!CONFIG.appsScriptUrl || !KEY) { renderEvents(demoEvents(), true); return; }
   try {
-    const r = await fetch(CONFIG.appsScriptUrl); const j = await r.json();
+    const r = await fetch(CONFIG.appsScriptUrl + '?k=' + encodeURIComponent(KEY)); const j = await r.json();
+    if (j.error) throw 0;
     if (j.photos && j.photos.length) { const first = photos[0] === DEMO[0]; photos = shuffle(j.photos); if (first) { pi = 0; showSlide(); } }
     renderEvents(j.events || [], false);
   } catch (e) { if (!EVS.length) renderEvents(demoEvents(), true); }

@@ -3,12 +3,18 @@
 // 2) Cambia FOLDER_ID por el ID de tu carpeta (lo que va tras /folders/ en la URL)
 // 3) Implementar → Nueva implementación → Aplicación web → Ejecutar como: Yo · Acceso: Cualquier usuario
 // 4) Copia la URL /exec y pégala en CONFIG.appsScriptUrl del panel
+// 5) En el marco, abre el panel como https://sermase.github.io/panel-marea/#k=TU_CLAVE (la clave se guarda en el marco, no en GitHub)
 // La carpeta debe estar compartida como "Cualquier persona con el enlace: lector" para que el marco pueda ver las fotos.
 
 const FOLDER_ID = '1oCFWb_3293H2AyGkKEHOyRJhokQNbPDS';
 const CALENDARIOS = ['primary']; // añade otros IDs de calendario si quieres
+// Clave secreta: pon aquí la que te dio Claude (NO la subas a GitHub). Sin ella, el script no enseña nada.
+const CLAVE = 'PON_AQUI_TU_CLAVE';
 
-function doGet() {
+function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+function doGet(e) {
+  if (!e || !e.parameter || e.parameter.k !== CLAVE || CLAVE === 'PON_AQUI_TU_CLAVE') return json({ error: 'no autorizado' });
   const out = { photos: [], events: [], updated: new Date().toISOString() };
 
   const files = DriveApp.getFolderById(FOLDER_ID).getFiles();
@@ -29,5 +35,5 @@ function doGet() {
   });
   out.events.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
 
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+  return json(out);
 }
