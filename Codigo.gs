@@ -9,7 +9,7 @@
 const FOLDER_ID = '1oCFWb_3293H2AyGkKEHOyRJhokQNbPDS';
 const CALENDARIOS = ['primary']; // añade otros IDs de calendario si quieres
 // Clave secreta: pon aquí la que te dio Claude (NO la subas a GitHub). Sin ella, el script no enseña nada.
-const CLAVE = '2-79YYP7i49dOpNOcIUM-px_';
+const CLAVE = 'PON_AQUI_TU_CLAVE';
 
 function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
