@@ -5,7 +5,7 @@
 // 4) Copia la URL /exec y pégala en CONFIG.appsScriptUrl del panel
 // La carpeta debe estar compartida como "Cualquier persona con el enlace: lector" para que el marco pueda ver las fotos.
 
-const FOLDER_ID = 'PEGA_AQUI_EL_ID_DE_LA_CARPETA';
+const FOLDER_ID = '1oCFWb_3293H2AyGkKEHOyRJhokQNbPDS';
 const CALENDARIOS = ['primary']; // añade otros IDs de calendario si quieres
 
 function doGet() {
