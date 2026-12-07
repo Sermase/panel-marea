@@ -275,24 +275,37 @@ const DEMO = [
   scene('#1e5a8a', '#8fc3e6', '#f3f0de', 300, '#6f8f6a', '#4d6e52', '#2d4535')
 ];
 let photos = DEMO.slice(), pi = 0, cur = 0, slideTimer;
-function showSlide() {
-  clearTimeout(slideTimer);
-  if (!photos.length) return;
-  const p = photos[pi % photos.length]; pi++;
+let fotosEstado = 'Fotos de ejemplo', fails = 0;
+function swapTo(build, wait) {
   const next = $('s' + (1 - cur)), prev = $('s' + cur);
-  let wait = CONFIG.slideSeconds * 1000;
-  if (p.type === 'video') {
-    next.innerHTML = '<video muted playsinline autoplay></video>';
-    const v = next.firstChild; v.src = p.url;
-    v.onended = showSlide; v.onerror = showSlide; wait = 45000;
-  } else {
-    next.innerHTML = '<div class="img"></div>';
-    next.firstChild.style.backgroundImage = 'url("' + p.url.replace(/"/g, '%22') + '")';
-  }
+  build(next);
   next.classList.add('on'); prev.classList.remove('on');
   setTimeout(() => { if (!prev.classList.contains('on')) prev.innerHTML = ''; }, 2600);
   cur = 1 - cur;
   slideTimer = setTimeout(showSlide, wait);
+}
+function showSlide() {
+  clearTimeout(slideTimer);
+  if (!photos.length) return;
+  const p = photos[pi % photos.length]; pi++;
+  if (p.type === 'video') {
+    return swapTo(n => { n.innerHTML = '<video muted playsinline autoplay></video>'; const v = n.firstChild; v.src = p.url; v.onended = showSlide; v.onerror = showSlide; }, 45000);
+  }
+  /* precarga: solo cambia de foto cuando la nueva ya está lista; si falla, prueba la miniatura de Drive y si no, salta */
+  const urls = [p.url], m = /\/d\/([^=?/]+)/.exec(p.url);
+  if (m) urls.push('https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1600');
+  const tryLoad = i => {
+    if (i >= urls.length) {
+      fails++;
+      if (fails >= photos.length && photos[0] !== DEMO[0]) { fotosEstado = 'Drive: las fotos no cargan en este navegador; muestro las de ejemplo'; photos = DEMO.slice(); fails = 0; }
+      slideTimer = setTimeout(showSlide, 300); return;
+    }
+    const im = new Image();
+    im.onload = () => { fails = 0; swapTo(n => { n.innerHTML = '<div class="img"></div>'; n.firstChild.style.backgroundImage = 'url("' + urls[i].replace(/"/g, '%22') + '")'; }, CONFIG.slideSeconds * 1000); };
+    im.onerror = () => tryLoad(i + 1);
+    im.src = urls[i];
+  };
+  tryLoad(0);
 }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 
@@ -446,13 +459,14 @@ function calSheet() {
 let KEY = '';
 try { const m = location.hash.match(/k=([^&]+)/); if (m) { KEY = decodeURIComponent(m[1]); localStorage.setItem('panelKey', KEY); } else KEY = localStorage.getItem('panelKey') || ''; } catch (e) {}
 async function loadGoogle() {
-  if (!CONFIG.appsScriptUrl || !KEY) { renderEvents(demoEvents(), true); return; }
+  if (!CONFIG.appsScriptUrl || !KEY) { fotosEstado = 'Sin clave en la dirección (#k=…): fotos y agenda de ejemplo'; renderEvents(demoEvents(), true); return; }
   try {
     const r = await fetch(CONFIG.appsScriptUrl + '?k=' + encodeURIComponent(KEY)); const j = await r.json();
     if (j.error) throw 0;
-    if (j.photos && j.photos.length) { const first = photos[0] === DEMO[0]; photos = shuffle(j.photos); if (first) { pi = 0; showSlide(); } }
+    if (j.photos && j.photos.length) { const first = photos[0] === DEMO[0]; photos = shuffle(j.photos); fotosEstado = 'Drive: ' + j.photos.length + ' fotos'; if (first) { pi = 0; showSlide(); } }
+    else fotosEstado = 'La carpeta de Drive está vacía: fotos de ejemplo';
     renderEvents(j.events || [], false);
-  } catch (e) { if (!EVS.length) renderEvents(demoEvents(), true); }
+  } catch (e) { fotosEstado = 'No conecta con Drive: fotos de ejemplo'; if (!EVS.length) renderEvents(demoEvents(), true); }
 }
 
 /* ---------- Refranes y citas ---------- */
@@ -532,7 +546,7 @@ function wake() {
   clearTimeout(idleT); idleT = setTimeout(goStandby, CONFIG.idleSeconds * 1000);
 }
 const fresh = () => Date.now() - wokeAt > 500;
-function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 4000); }
 function launch(name) {
   const pkg = CONFIG.apps[name];
   if (isFully) { try { fully.startApplication(pkg); return; } catch (e) {} }
@@ -545,7 +559,7 @@ function act(go, ev) {
   if (booted && !fresh()) return;
   if (go === 'frameo' || go === 'youtube') return launch(go);
   if (go === 'espana') return openSheet('espana');
-  if (go === 'fotos') { document.body.classList.add('fotos'); toast('Toca la pantalla para volver'); clearTimeout(idleT); return; }
+  if (go === 'fotos') { document.body.classList.add('fotos'); toast(fotosEstado + ' · toca para volver'); clearTimeout(idleT); return; }
   if (go === 'noche') { document.body.classList.add('night'); goStandby(); dim(true); }
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', e => act(b.dataset.go, e)));
