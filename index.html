@@ -461,6 +461,8 @@ function calSheet() {
 /* La clave secreta llega en la URL del marco (#k=...) y se recuerda en el propio aparato; nunca va en GitHub */
 let KEY = '';
 try { const m = location.hash.match(/k=([^&]+)/); if (m) { KEY = decodeURIComponent(m[1]); localStorage.setItem('panelKey', KEY); } else KEY = localStorage.getItem('panelKey') || ''; } catch (e) {}
+/* si cambias la clave en la dirección con la página ya abierta, se recoge sin recargar */
+addEventListener('hashchange', () => { const m = location.hash.match(/k=([^&]+)/); if (m) { KEY = decodeURIComponent(m[1]); try { localStorage.setItem('panelKey', KEY); } catch (e) {} loadGoogle(); } });
 async function loadGoogle() {
   if (!CONFIG.appsScriptUrl || !KEY) { fotosEstado = 'Sin clave en la dirección (#k=…): fotos y agenda de ejemplo'; renderEvents(demoEvents(), true); return; }
   try {
