@@ -191,10 +191,12 @@ body.sheet #sheet{opacity:1;pointer-events:auto;transform:none}
 .side .calday{margin-top:0;font-size:2.6vh}
 #sheet .ev time{width:12vh}
 #sheet iframe,#sbdata iframe{width:100%;height:100%;border:0;display:block}
-#sbdata{position:fixed;top:0;left:0;right:0;bottom:0;opacity:0;pointer-events:none;transition:opacity 1.6s;background:var(--deep)}
+#sbdata{position:fixed;top:33vh;left:12vw;right:12vw;bottom:7vh;border-radius:28px;overflow:hidden;opacity:0;pointer-events:none;transition:opacity 1.6s;background:var(--deep);box-shadow:0 30px 80px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.18)}
 #sbdata::after{content:"";position:absolute;top:0;left:0;right:0;bottom:0}
 body.standby.sbdata #sbdata{opacity:1;pointer-events:auto}
-body.standby.sbdata #standby{opacity:0}
+body.standby.sbdata #standby{justify-content:flex-start;padding-top:3vh}
+body.standby.sbdata #sbclock{font-size:24vh}
+body.standby.sbdata #sbcard{display:none}
 .ph{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:5vh 8vw;background:radial-gradient(ellipse at 30% 20%,#25456f,#0b1e33 70%)}
 .ph b{font-weight:300;font-size:6vh;margin-bottom:2vh}.ph span{color:var(--soft);font-size:2.6vh;max-width:60ch}
 </style>
@@ -275,7 +277,7 @@ const DEMO = [
   scene('#1e5a8a', '#8fc3e6', '#f3f0de', 300, '#6f8f6a', '#4d6e52', '#2d4535')
 ];
 let photos = DEMO.slice(), pi = 0, cur = 0, slideTimer;
-let fotosEstado = 'Fotos de ejemplo', fails = 0;
+let fotosEstado = 'Fotos de ejemplo', fails = 0, slideGen = 0;
 function swapTo(build, wait) {
   const next = $('s' + (1 - cur)), prev = $('s' + cur);
   build(next);
@@ -287,6 +289,7 @@ function swapTo(build, wait) {
 function showSlide() {
   clearTimeout(slideTimer);
   if (!photos.length) return;
+  const gen = ++slideGen; /* evita dos cadenas de fotos en paralelo */
   const p = photos[pi % photos.length]; pi++;
   if (p.type === 'video') {
     return swapTo(n => { n.innerHTML = '<video muted playsinline autoplay></video>'; const v = n.firstChild; v.src = p.url; v.onended = showSlide; v.onerror = showSlide; }, 45000);
@@ -301,8 +304,8 @@ function showSlide() {
       slideTimer = setTimeout(showSlide, 300); return;
     }
     const im = new Image();
-    im.onload = () => { fails = 0; swapTo(n => { n.innerHTML = '<div class="img"></div>'; n.firstChild.style.backgroundImage = 'url("' + urls[i].replace(/"/g, '%22') + '")'; }, CONFIG.slideSeconds * 1000); };
-    im.onerror = () => tryLoad(i + 1);
+    im.onload = () => { if (gen !== slideGen) return; fails = 0; swapTo(n => { n.innerHTML = '<div class="img"></div>'; n.firstChild.style.backgroundImage = 'url("' + urls[i].replace(/"/g, '%22') + '")'; }, CONFIG.slideSeconds * 1000); };
+    im.onerror = () => { if (gen === slideGen) tryLoad(i + 1); };
     im.src = urls[i];
   };
   tryLoad(0);
@@ -462,11 +465,11 @@ async function loadGoogle() {
   if (!CONFIG.appsScriptUrl || !KEY) { fotosEstado = 'Sin clave en la dirección (#k=…): fotos y agenda de ejemplo'; renderEvents(demoEvents(), true); return; }
   try {
     const r = await fetch(CONFIG.appsScriptUrl + '?k=' + encodeURIComponent(KEY)); const j = await r.json();
-    if (j.error) throw 0;
+    if (j.error) { fotosEstado = 'La clave no vale: abre el enlace con la clave nueva (#k=…)'; toast(fotosEstado); throw 1; }
     if (j.photos && j.photos.length) { const first = photos[0] === DEMO[0]; photos = shuffle(j.photos); fotosEstado = 'Drive: ' + j.photos.length + ' fotos'; if (first) { pi = 0; showSlide(); } }
     else fotosEstado = 'La carpeta de Drive está vacía: fotos de ejemplo';
     renderEvents(j.events || [], false);
-  } catch (e) { fotosEstado = 'No conecta con Drive: fotos de ejemplo'; if (!EVS.length) renderEvents(demoEvents(), true); }
+  } catch (e) { if (e !== 1) fotosEstado = 'No conecta con Drive: fotos de ejemplo'; if (!EVS.length) renderEvents(demoEvents(), true); }
 }
 
 /* ---------- Refranes y citas ---------- */
