@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enviar al marco</title>
+<meta name="claude:search" content="Web para que la familia mande cosas a un marco de fotos digital desde el móvil: mensajes, fotos, vídeos de YouTube y citas del calendario. Botones grandes, tonos cálidos y tarjetas de cristal. Parecido al buzón de un marco Frameo o Aura.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;500;600&family=Fraunces:ital,opsz,wght@1,9..144,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: buzón cariñoso, tan fácil que lo use la tía que no se apaña con el móvil
+   IDEA: un sobre que se mete en el marco de los abuelos
+   PICTURE: cabecera con el marco dibujado y un sobre entrando; debajo, cuatro botones grandes
+   COLOUR and TYPE: noche cálida #1b1420, miel #ffc98a, rosa #ff9eb0, aguamarina #7fe3d6; Sora + Fraunces itálica
+   LAYOUT: una columna de 520px máx., pestañas grandes, un formulario por pestaña */
+:root{color-scheme:dark;--bg:#1b1420;--ink:#fff;--soft:rgba(255,255,255,.72);--miel:#ffc98a;--rosa:#ff9eb0;--aqua:#7fe3d6;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.16)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 20% 0%,#4a2f45 0%,#1b1420 60%) fixed;color:var(--ink);font:300 16px/1.5 Sora,system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+main{max-width:520px;margin:0 auto;padding:20px 18px 60px}
+header{display:flex;align-items:center;margin-bottom:18px}
+header svg{width:96px;height:80px;flex:none;margin-right:14px}
+h1{font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:400;font-size:32px;line-height:1.05;margin:0}
+header p{margin:6px 0 0;color:var(--soft);font-size:15px}
+.env{animation:entra 2.6s ease-in-out infinite}
+@keyframes entra{0%,15%{transform:translate(0,0)}55%,100%{transform:translate(0,22px);opacity:0}}
+</style>
+<main>
+<header>
+  <svg viewBox="0 0 96 80" aria-hidden="true"><rect x="10" y="22" width="76" height="52" rx="8" fill="#2c2033" stroke="#ffc98a" stroke-width="2.5"/><rect x="17" y="29" width="62" height="38" rx="4" fill="#4a2f45"/><path d="M17 60l16-14 12 10 10-8 24 18H17z" fill="#ff9eb0" opacity=".7"/><g class="env"><rect x="32" y="2" width="32" height="22" rx="3" fill="#fff"/><path d="M32 4l16 11 16-11" fill="none" stroke="#ff9eb0" stroke-width="2.2"/></g></svg>
+  <div><h1>Enviar al marco</h1><p>Lo que mandes aparece en el marco de casa en unos minutos.</p></div>
+</header>
+
+<style>
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 -4px 16px}
+.tab{margin:0 4px;padding:12px 4px 10px;border-radius:18px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px;font-weight:500;display:flex;flex-direction:column;align-items:center;min-height:76px;justify-content:center}
+.tab svg{width:28px;height:28px;margin-bottom:6px}
+.tab[aria-selected=true]{background:var(--miel);color:var(--bg);border-color:var(--miel)}
+.tab:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px}
+label{display:block;font-size:14px;color:var(--soft);margin:14px 0 6px}
+label:first-child{margin-top:0}
+input,textarea{width:100%;font-size:17px;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:14px;padding:13px 14px}
+textarea{min-height:120px;resize:vertical}
+.row{display:flex}.row>div{flex:1}.row>div+div{margin-left:10px}
+.btn{width:100%;margin-top:18px;padding:16px;border-radius:16px;border:0;background:var(--miel);color:var(--bg);font-weight:600;font-size:18px;cursor:pointer;min-height:56px}
+.btn:disabled{opacity:.5}
+.btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500;font-size:16px}
+.hint{font-size:13px;color:var(--soft);margin-top:8px}
+.pane{display:none}.pane.on{display:block}
+#prev{display:none;margin-top:12px;border-radius:16px;width:100%;max-height:320px;object-fit:cover}
+.drop{display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:130px;border:2px dashed var(--line);border-radius:18px;cursor:pointer;text-align:center;padding:14px;font-weight:500}
+.drop svg{width:34px;height:34px;margin-bottom:8px;color:var(--rosa)}
+.drop input{display:none}
+.yt{display:none;margin-top:12px;border-radius:16px;overflow:hidden;position:relative}
+.yt img{width:100%;display:block}
+.yt span{position:absolute;left:12px;bottom:10px;background:rgba(0,0,0,.6);padding:4px 10px;border-radius:999px;font-size:13px}
+</style>
+<nav class="tabs" role="tablist">
+  <button class="tab" role="tab" data-t="msg" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg>Mensaje</button>
+  <button class="tab" role="tab" data-t="foto" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>Foto</button>
+  <button class="tab" role="tab" data-t="video" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg>Vídeo</button>
+  <button class="tab" role="tab" data-t="agenda" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button>
+</nav>
+
+<div class="card">
+  <label for="de">Tu nombre (así sale en el marco)</label>
+  <input id="de" maxlength="30" placeholder="Lucía" autocomplete="given-name">
+</div>
+<div style="height:12px"></div>
+
+<form class="pane card on" id="p-msg">
+  <label for="mTxt">Tu mensaje</label>
+  <textarea id="mTxt" maxlength="300" placeholder="¡Abuela, el domingo vamos a comer! Prepara las croquetas" required></textarea>
+  <div class="hint"><span id="mCnt">0</span>/300</div>
+  <button class="btn" type="submit">Enviar mensaje</button>
+</form>
+
+<form class="pane card" id="p-foto">
+  <label class="drop" for="fFile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg><span id="fLab">Toca para elegir una foto</span><input id="fFile" type="file" accept="image/*"></label>
+  <img id="prev" alt="Vista previa de la foto">
+  <label for="fFecha">¿De cuándo es la foto?</label>
+  <input id="fFecha" type="date">
+  <div class="hint">Si es antigua, pon su fecha aproximada: así sale en «recuerdos» y en el juego de adivinar el año.</div>
+  <label for="fTxt">Unas palabras (opcional)</label>
+  <input id="fTxt" maxlength="300" placeholder="El verano en el pueblo">
+  <button class="btn" type="submit" id="fBtn" disabled>Enviar foto</button>
+</form>
+
+<form class="pane card" id="p-video">
+  <label for="vUrl">Enlace de YouTube</label>
+  <input id="vUrl" type="url" inputmode="url" placeholder="https://youtu.be/…" required>
+  <div class="hint">En YouTube: Compartir → Copiar enlace, y pégalo aquí.</div>
+  <div class="yt" id="vPrev"><img alt="Miniatura del vídeo"><span>Vídeo encontrado</span></div>
+  <label for="vTxt">Unas palabras (opcional)</label>
+  <input id="vTxt" maxlength="300" placeholder="La actuación de Navidad del cole">
+  <button class="btn" type="submit">Enviar vídeo</button>
+</form>
+
+<style>
+.ev{display:flex;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.ev:last-child{border-bottom:0}
+.ev .d{flex:none;width:92px;font-size:14px;color:var(--miel);font-weight:500;line-height:1.3}
+.ev .t{flex:1;font-size:16px}
+.ev button{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:20px}
+.ev.conf{background:rgba(255,158,176,.12);border-radius:12px;padding:12px 10px}
+.ev.conf button{width:auto;border-radius:999px;padding:0 14px;font-size:14px;background:var(--rosa);color:var(--bg);border:0;font-weight:600}
+h2{font-size:18px;font-weight:500;margin:0 0 8px;color:var(--aqua)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#fff;color:var(--bg);padding:14px 20px;border-radius:16px;font-weight:500;opacity:0;transition:opacity .3s,transform .3s;max-width:90vw;text-align:center;pointer-events:none;z-index:9}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#nokey{display:none}
+.demo{font-size:12px;color:var(--soft);margin-top:10px}
+</style>
+<div class="pane" id="p-agenda">
+  <form class="card" id="aForm">
+    <h2>Apuntar en la agenda del marco</h2>
+    <label for="aT">¿Qué es?</label>
+    <input id="aT" maxlength="120" placeholder="Comida en casa de los abuelos" required>
+    <div class="row"><div><label for="aF">Día</label><input id="aF" type="date" required></div><div><label for="aH">Hora (opcional)</label><input id="aH" type="time"></div></div>
+    <button class="btn" type="submit">Apuntar</button>
+  </form>
+  <div style="height:12px"></div>
+  <div class="card"><h2>Próximos días</h2><div id="aList"><div class="hint">Cargando…</div></div><div class="demo" id="aDemo"></div></div>
+</div>
+
+<div class="card" id="nokey" style="margin-top:14px">
+  <h2>Falta la llave</h2>
+  <div class="hint" style="font-size:15px">Este enlace no lleva la clave de la familia. Pide a quien te lo pasó el enlace completo (el que termina en <b>#k=…</b>).</div>
+</div>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const API = 'https://script.google.com/macros/s/AKfycbwlSz9ezGjN7WveF3SGSE-PfP4iG1iQbQJ83QTaUaxTYElgrNu51FATFlNBDYOl3k-Z/exec';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => (n < 10 ? '0' : '') + n;
+const hoy = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const PREVIEW = /claude|anthropic/.test(location.hostname);
+let KEY = '';
+try { const m = location.hash.match(/k=([^&]+)/); if (m) { KEY = decodeURIComponent(m[1]); localStorage.setItem('familiaKey', KEY); history.replaceState(null, '', location.pathname); } else KEY = localStorage.getItem('familiaKey') || ''; } catch (e) {}
+const DEMO = PREVIEW || !KEY || API.indexOf('http') !== 0;
+if (!KEY && !PREVIEW) $('nokey').style.display = 'block';
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3500); }
+
+try { $('de').value = localStorage.getItem('familiaNombre') || ''; } catch (e) {}
+$('de').addEventListener('change', () => { try { localStorage.setItem('familiaNombre', $('de').value.trim()); } catch (e) {} });
+const nombre = () => { const n = $('de').value.trim(); if (!n) { $('de').focus(); toast('Pon tu nombre arriba'); } return n; };
+
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === t ? 'true' : 'false'));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + t.dataset.t));
+  if (t.dataset.t === 'agenda') cargarAgenda();
+}));
+
+async function get(params) {
+  if (DEMO) { await new Promise(r => setTimeout(r, 500)); return { ok: true, demo: true }; }
+  const q = Object.keys(params).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
+  const r = await fetch(API + '?k=' + encodeURIComponent(KEY) + '&' + q); return r.json();
+}
+async function busy(form, fn) {
+  const b = form.querySelector('.btn'), t = b.textContent; b.disabled = true; b.textContent = 'Enviando…';
+  try { const j = await fn(); if (j && j.error) throw new Error(j.error); return true; }
+  catch (e) { toast(/autorizado/.test(e.message) ? 'La llave no vale: pide el enlace nuevo' : 'No se ha podido enviar. Prueba otra vez.'); return false; }
+  finally { b.disabled = false; b.textContent = t; }
+}
+const ok = msg => toast(DEMO ? msg + ' (demo: no se ha enviado de verdad)' : msg);
+
+/* Mensaje */
+$('mTxt').addEventListener('input', () => { $('mCnt').textContent = $('mTxt').value.length; });
+$('p-msg').addEventListener('submit', async e => {
+  e.preventDefault(); const de = nombre(); if (!de) return;
+  if (await busy(e.target, () => get({ accion: 'mensaje', de: de, texto: $('mTxt').value.trim() }))) { $('mTxt').value = ''; $('mCnt').textContent = '0'; ok('¡Mensaje enviado al marco! 💌'); }
+});
+
+/* Foto: se reduce en el móvil a 1600 px antes de enviarla */
+let fotoData = '';
+$('fFile').addEventListener('change', () => {
+  const f = $('fFile').files[0]; if (!f) return;
+  const d = new Date(f.lastModified || Date.now()); $('fFecha').value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  $('fLab').textContent = 'Cambiar foto';
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => {
+    const s = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+    c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    fotoData = c.toDataURL('image/jpeg', .86); $('prev').src = fotoData; $('prev').style.display = 'block'; $('fBtn').disabled = false; URL.revokeObjectURL(url);
+  };
+  im.onerror = () => toast('No puedo leer esa foto. Prueba con otra.');
+  im.src = url;
+});
+$('p-foto').addEventListener('submit', async e => {
+  e.preventDefault(); const de = nombre(); if (!de || !fotoData) return;
+  const sent = await busy(e.target, async () => {
+    if (DEMO) return get({});
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: KEY, accion: 'foto', de: de, texto: $('fTxt').value.trim(), fecha: $('fFecha').value, data: fotoData.split(',')[1] }) });
+    return r.json();
+  });
+  if (sent) { fotoData = ''; $('prev').style.display = 'none'; $('fTxt').value = ''; $('fFile').value = ''; $('fLab').textContent = 'Toca para elegir otra foto'; $('fBtn').disabled = true; ok('¡Foto enviada al marco! 📸'); }
+});
+
+/* Vídeo de YouTube */
+const ytId = s => { const m = /(?:youtu\.be\/|[?&]v=|shorts\/|embed\/|live\/)([\w-]{11})/.exec(s || ''); return m ? m[1] : ''; };
+$('vUrl').addEventListener('input', () => { const id = ytId($('vUrl').value), p = $('vPrev'); if (id) { p.firstChild.src = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'; p.style.display = 'block'; } else p.style.display = 'none'; });
+$('p-video').addEventListener('submit', async e => {
+  e.preventDefault(); const de = nombre(); if (!de) return; const id = ytId($('vUrl').value);
+  if (!id) { toast('Ese enlace no parece de YouTube'); return; }
+  if (await busy(e.target, () => get({ accion: 'mensaje', de: de, texto: $('vTxt').value.trim(), video: 'https://youtu.be/' + id }))) { $('vUrl').value = ''; $('vTxt').value = ''; $('vPrev').style.display = 'none'; ok('¡Vídeo enviado al marco! 🎬'); }
+});
+
+/* Agenda */
+$('aF').value = hoy();
+let EVS = [];
+function demoEvs() { const at = (k, h, m) => { const x = new Date(); x.setDate(x.getDate() + k); x.setHours(h, m, 0, 0); return x.toISOString(); }; return [{ id: 'd1', title: 'Médico de cabecera', start: at(1, 10, 30) }, { id: 'd2', title: 'Cumpleaños de Lucía', start: at(3, 0, 0), allDay: true }, { id: 'd3', title: 'Comida en casa de la tía', start: at(5, 14, 0) }]; }
+async function cargarAgenda() {
+  try {
+    if (DEMO) { if (!EVS.length) EVS = demoEvs(); $('aDemo').textContent = 'Agenda de ejemplo'; }
+    else { const j = await get({}); if (j.error) throw new Error(j.error); EVS = j.events || []; }
+    pintarAgenda();
+  } catch (e) { $('aList').innerHTML = '<div class="hint">No se ha podido cargar la agenda.</div>'; }
+}
+function pintarAgenda() {
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const list = EVS.filter(e => new Date(e.start) >= now).slice(0, 20);
+  $('aList').innerHTML = list.length ? list.map(e => { const d = new Date(e.start); return '<div class="ev" data-id="' + esc(e.id) + '"><div class="d">' + esc(d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })) + '<br>' + (e.allDay ? 'Todo el día' : pad(d.getHours()) + ':' + pad(d.getMinutes())) + '</div><div class="t">' + esc(e.title) + '</div><button aria-label="Borrar ' + esc(e.title) + '">×</button></div>'; }).join('') : '<div class="hint">Nada apuntado en los próximos meses.</div>';
+}
+$('aList').addEventListener('click', async e => {
+  const row = e.target.closest('.ev'); if (!row || !e.target.closest('button')) return;
+  if (!row.classList.contains('conf')) { document.querySelectorAll('.ev.conf').forEach(r => { r.classList.remove('conf'); r.querySelector('button').textContent = '×'; }); row.classList.add('conf'); row.querySelector('button').textContent = 'Borrar'; return; }
+  const id = row.dataset.id;
+  try { const j = await get({ accion: 'borrarCita', id: id }); if (j.error) throw 0; EVS = EVS.filter(x => x.id !== id); pintarAgenda(); ok('Cita borrada'); } catch (er) { toast('No se ha podido borrar'); }
+});
+$('aForm').addEventListener('submit', async e => {
+  e.preventDefault(); const t = $('aT').value.trim(), f = $('aF').value, h = $('aH').value;
+  if (await busy(e.target, () => get({ accion: 'cita', titulo: t, fecha: f, hora: h }))) {
+    $('aT').value = ''; $('aH').value = ''; ok('¡Apuntado!');
+    if (DEMO) { EVS.push({ id: 'n' + Date.now(), title: t, start: new Date(f + 'T' + (h || '00:00')).toISOString(), allDay: !h }); EVS.sort((a, b) => a.start < b.start ? -1 : 1); pintarAgenda(); } else cargarAgenda();
+  }
+});
+}
+</script>
+</body>
+</html>
