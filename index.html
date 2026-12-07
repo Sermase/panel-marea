@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel Marea</title>
+<meta name="claude:search" content="Panel para un marco de fotos digital: fotos que rotan con zoom lento, hora grande, el tiempo, agenda de hoy y mañana y refranes o citas célebres. Estilo cristal suave con nubes animadas. Tiene pantalla de arranque para elegir entre el marco original y el panel, modo espera y modo noche. Parecido a un salpicadero de casa inteligente o un fondo de pantalla vivo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@200;300;500;600&family=Fraunces:ital,opsz,wght@1,9..144,300;1,9..144,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calma de casa, sorpresa suave, nada de ruido
+   IDEA: una ventana al cielo: la foto es el paisaje, los datos flotan como vaho en el cristal
+   PICTURE: la foto a pantalla completa con nubes vivas que siguen el tiempo real
+   COLOUR and TYPE: noche oceánica #0b1e33, aguamarina #7fe3d6, lila #b9a7ff, coral #ff9e88; Sora fina + Fraunces itálica
+   LAYOUT: 1280x800 apaisado; hora arriba izquierda, tiempo y agenda a la derecha, frase abajo, dock de 4 botones */
+:root{color-scheme:dark;--ink:#fff;--soft:rgba(255,255,255,.72);--aqua:#7fe3d6;--lila:#b9a7ff;--coral:#ff9e88;--deep:#0b1e33;--r:28px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--ink);font:300 16px/1.4 Sora,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+.glass{background:rgba(14,30,52,.42);border:1px solid rgba(255,255,255,.18);border-radius:var(--r);box-shadow:0 20px 50px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.22)}
+@supports ((-webkit-backdrop-filter:blur(2px)) or (backdrop-filter:blur(2px))){.glass{background:rgba(255,255,255,.12);-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#bg,#sky,#fx,#shade{position:fixed;top:0;left:0;right:0;bottom:0}
+.slide{position:absolute;top:0;left:0;right:0;bottom:0;opacity:0;transition:opacity 2.4s ease;overflow:hidden}
+.slide.on{opacity:1}
+.slide .img,.slide video{position:absolute;top:0;left:0;width:100%;height:100%;background-size:cover;background-position:center;object-fit:cover}
+.slide.on .img{animation:kb 18s linear forwards}
+@keyframes kb{from{transform:scale(1.02) translate3d(0,0,0)}to{transform:scale(1.14) translate3d(-2%,-1.5%,0)}}
+#shade{background:linear-gradient(180deg,rgba(5,15,30,.45) 0%,rgba(5,15,30,0) 35%,rgba(5,15,30,0) 55%,rgba(5,15,30,.6) 100%);pointer-events:none}
+.cloud{position:absolute;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.55),rgba(255,255,255,0));animation:drift linear infinite;will-change:transform;transition:opacity 4s}
+@keyframes drift{from{transform:translate3d(-40vw,0,0)}to{transform:translate3d(140vw,0,0)}}
+#fx{pointer-events:none}
+</style>
+<div id="bg"><div class="slide" id="s0"></div><div class="slide" id="s1"></div></div>
+<div id="sky"></div>
+<canvas id="fx"></canvas>
+<div id="shade"></div>
+
+<style>
+#ui{position:fixed;top:0;left:0;right:0;bottom:0;padding:4.5vh 3.5vw;display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"clock weather" "esp cal" "frase cal" "dock dock";grid-column-gap:2.5vw;grid-row-gap:2.5vh;transition:opacity 1.2s}
+.w{transition:opacity 1.2s,transform 1.2s}
+#clock{grid-area:clock;text-shadow:0 4px 30px rgba(0,0,0,.35)}
+#hm{font-weight:200;font-size:18vh;line-height:.9;letter-spacing:-.04em}
+#hm b{font-weight:200;animation:blink 2s steps(1) infinite;opacity:.8}
+@keyframes blink{50%{opacity:.15}}
+#date{font-size:3.4vh;color:var(--soft);margin-top:1.2vh}
+#greet{font-size:2.6vh;color:var(--aqua);margin-top:.6vh}
+</style>
+<main id="ui">
+<section id="clock" class="w"><div id="hm">--<b>:</b>--</div><div id="date"></div><div id="greet"></div></section>
+
+<style>
+#weather{grid-area:weather;padding:2.6vh 2vw;display:flex;flex-direction:column;justify-content:center}
+.wrow{display:flex;align-items:center}
+#wico{width:12vh;height:12vh;margin-right:1.6vw;flex:none}
+#wtemp{font-size:10vh;font-weight:200;line-height:1}
+#wdesc{font-size:2.6vh;color:var(--soft);margin-top:.6vh}
+#hours{display:flex;justify-content:space-between;margin-top:2.2vh;padding-top:1.8vh;border-top:1px solid rgba(255,255,255,.15)}
+.h{text-align:center;font-size:2.2vh;color:var(--soft)}
+.h svg{width:4.4vh;height:4.4vh;display:block;margin:.6vh auto}
+.h b{color:#fff;font-weight:500}
+.tag{font-size:1.6vh;color:rgba(255,255,255,.5);margin-top:1vh}
+</style>
+<section id="weather" class="glass w">
+<div class="wrow"><svg id="wico" viewBox="0 0 64 64"></svg><div><div id="wtemp">--°</div><div id="wdesc">Cargando el cielo…</div></div></div>
+<div id="hours"></div>
+<div class="tag" id="wtag"></div><span class="more">Toca para ver más</span>
+</section>
+
+<style>
+#cal{grid-area:cal;padding:2.6vh 2vw;overflow:hidden}
+#cal h3,#frase h3{margin:0 0 1.4vh;font-weight:500;font-size:2.2vh;color:var(--aqua);letter-spacing:.02em}
+.ev{display:flex;align-items:center;padding:1.2vh 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.ev:last-child{border-bottom:0}
+.ev time{flex:none;width:9vh;font-weight:500;font-size:2.6vh;white-space:nowrap}
+.ev i{flex:none;width:1.2vh;height:1.2vh;border-radius:50%;margin-right:1.4vh;background:var(--lila)}
+.ev span{font-size:2.5vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day{font-size:1.8vh;color:var(--soft);margin:1.6vh 0 .2vh}
+.empty{color:var(--soft);font-size:2.3vh;padding:1vh 0}
+</style>
+<section id="cal" class="glass w"><h3>Agenda</h3><div id="evs"></div><div class="tag" id="ctag"></div><span class="more">Toca para ver el calendario</span></section>
+
+<style>
+#frase{grid-area:frase;align-self:end;padding:2.2vh 2.2vw;max-width:62vw}
+#esp{grid-area:esp;align-self:end;height:100%;max-height:25vh;min-height:14vh;max-width:62vw;padding:0;overflow:hidden;position:relative;cursor:pointer}
+#espIn,#espIn iframe{width:100%;height:100%;border:0;display:block;background:transparent}
+#esp .tapa{position:absolute;top:0;left:0;right:0;bottom:0}
+#esp .ph{background:none;padding:2vh 2vw}#esp .ph b{font-size:3.2vh;margin-bottom:1vh}#esp .ph span{font-size:1.9vh}
+#ftext{font-family:Fraunces,Georgia,serif;font-style:italic;font-size:3.5vh;line-height:1.25;transition:opacity .9s,transform .9s}
+#fsub{margin-top:1.2vh;font-size:2.1vh;color:var(--soft);transition:opacity .9s}
+.fade{opacity:0!important;transform:translate3d(0,1vh,0)}
+</style>
+<section id="esp" class="glass w"><div id="espIn"></div><div class="tapa"></div></section>
+<section id="frase" class="glass w"><h3 id="fkind">Refrán del momento</h3><div id="ftext"></div><div id="fsub"></div><span class="more">Toca para otra</span></section>
+
+<style>
+#dock{grid-area:dock;display:flex;justify-content:center}
+.btn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:13vh;height:13vh;margin:0 1.4vw;border-radius:30px;color:#fff;font:500 2vh Sora,sans-serif;cursor:pointer;transition:transform .25s}
+.btn:active{transform:scale(.92)}
+.btn svg{width:5.6vh;height:5.6vh;margin-bottom:.8vh}
+.btn:focus-visible{outline:3px solid var(--aqua);outline-offset:4px}
+</style>
+<nav id="dock" class="w">
+<button class="btn glass" data-go="frameo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/><circle cx="16" cy="8.5" r="1.5"/><path d="M9 21h6"/></svg>Frameo</button>
+<button class="btn glass" data-go="youtube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg>YouTube</button>
+<button class="btn glass" data-go="fotos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3"/></svg>Solo fotos</button>
+<button class="btn glass" data-go="noche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>Noche</button>
+</nav>
+</main>
+
+<style>
+#standby{position:fixed;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 1.6s;text-align:center;padding:0 8vw}
+#sbclock{font-weight:200;font-size:30vh;line-height:.9;letter-spacing:-.04em;text-shadow:0 6px 40px rgba(0,0,0,.4)}
+#sbcard{margin-top:5vh;padding:3vh 3vw;min-width:46vw;max-width:80vw;transition:opacity .9s,transform .9s}
+#sbk{font-size:2vh;color:var(--aqua);font-weight:500}
+#sbv{font-size:7vh;font-weight:300;margin:.6vh 0}
+#sbv.q{font-family:Fraunces,Georgia,serif;font-style:italic;font-size:4.2vh;line-height:1.25}
+#sbs{font-size:2.2vh;color:var(--soft)}
+body.standby #ui{opacity:0;pointer-events:none}
+body.standby #standby{opacity:1}
+body.fotos #ui{opacity:0;pointer-events:none}
+body.fotos #shade{opacity:0}
+body.night #bg,body.night #sky{opacity:.12;transition:opacity 2s}
+body.night #sbcard{opacity:0}
+body.night #sbclock{color:#c9d6ff;opacity:.55}
+</style>
+<div id="standby"><div id="sbclock">--:--</div><div id="sbcard" class="glass"><div id="sbk"></div><div id="sbv"></div><div id="sbs"></div></div></div>
+
+<style>
+#boot{position:fixed;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 30% 20%,#25456f 0%,#0b1e33 60%);transition:opacity 1s;z-index:5}
+#boot h1{font-weight:300;font-size:4.4vh;margin:0 0 5vh}
+#boot .row{display:flex}
+.pick{width:30vw;height:38vh;margin:0 2vw;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:300 3.6vh Sora,sans-serif;cursor:pointer;position:relative;transition:transform .3s}
+.pick:active{transform:scale(.95)}
+.pick svg.i{width:12vh;height:12vh;margin-bottom:2.4vh}
+.pick small{font-size:2vh;color:var(--soft);margin-top:1vh}
+.ring{position:absolute;top:2vh;right:2vh;width:6vh;height:6vh;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:3}
+#ringp{stroke:var(--aqua);stroke-dasharray:100;stroke-dashoffset:0;transition:stroke-dashoffset 10s linear}
+#boot.hide{opacity:0;pointer-events:none}
+#toast{position:fixed;left:50%;bottom:22vh;transform:translate(-50%,2vh);padding:1.6vh 2.4vw;font-size:2.2vh;opacity:0;transition:opacity .4s,transform .4s;z-index:9;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<div id="boot">
+<h1>¿Qué quieres ver?</h1>
+<div class="row">
+<button class="pick glass" data-go="frameo"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/><circle cx="16" cy="8.5" r="1.5"/></svg>Marco Frameo<small>Fotos que te mandan</small></button>
+<button class="pick glass" id="pickPanel"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" stroke="rgba(255,255,255,.2)"/><circle id="ringp" cx="18" cy="18" r="15.9" pathLength="100"/></svg><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M7 18a4 4 0 01-.6-7.95A5.5 5.5 0 0117 9a3.5 3.5 0 01.5 6.97"/><path d="M12 13v5M9.5 15.5L12 18l2.5-2.5"/></svg>Panel<small>Entra solo en 10 s</small></button>
+</div>
+</div>
+<style>
+#weather,#cal,#frase{position:relative;cursor:pointer}
+.more{position:absolute;top:2.4vh;right:1.8vw;font-size:1.7vh;color:rgba(255,255,255,.55)}
+#veil{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(5,15,30,.5);opacity:0;pointer-events:none;transition:opacity .5s;z-index:6}
+#sheet{position:fixed;top:5vh;left:5vw;right:5vw;bottom:5vh;z-index:7;padding:4vh 3vw;overflow-y:auto;-webkit-overflow-scrolling:touch;opacity:0;pointer-events:none;transform:translate3d(0,6vh,0) scale(.97);transition:opacity .5s,transform .6s cubic-bezier(.2,.8,.2,1);background:rgba(14,30,52,.84)}
+body.sheet #veil{opacity:1;pointer-events:auto}
+body.sheet #sheet{opacity:1;pointer-events:auto;transform:none}
+#sheet.full{padding:0;overflow:hidden}#sheet.full #sheetIn{height:100%}
+#close{position:absolute;top:2.4vh;right:2vw;width:7vh;height:7vh;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(14,30,52,.6);color:#fff;font:300 4vh/1 Sora,sans-serif;cursor:pointer;z-index:2}
+#sheet h2{margin:0 0 3vh;font-weight:300;font-size:4.2vh}
+#sheet h4{margin:3.4vh 0 1.4vh;font-weight:500;font-size:2.2vh;color:var(--aqua)}
+.now{display:flex;align-items:center;flex-wrap:wrap}
+.now>svg{width:16vh;height:16vh;margin-right:2vw;flex:none}
+.now .t{font-size:13vh;font-weight:200;line-height:1;margin-right:3vw}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:1}
+.stat{padding:1.2vh 1vw}.stat small{display:block;font-size:1.8vh;color:var(--soft)}.stat b{font-weight:500;font-size:3vh;white-space:nowrap}
+.hscroll{display:flex;overflow-x:auto;padding-bottom:1vh;-webkit-overflow-scrolling:touch}
+.hc{flex:none;width:9vh;text-align:center;font-size:2vh;color:var(--soft);margin-right:1vh;padding:1.2vh 0;border-radius:18px;background:rgba(255,255,255,.06)}
+.hc svg{width:5vh;height:5vh;display:block;margin:.8vh auto}.hc b{display:block;color:#fff;font-weight:500;font-size:2.4vh}.hc em{font-style:normal;color:#7fc8ff;font-size:1.7vh}
+.dd{display:grid;grid-template-columns:16vh 7vh 8vh 8vh minmax(0,1fr) 8vh;align-items:center;padding:1.1vh 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:2.5vh}
+.dd svg{width:5vh;height:5vh}.dd em{font-style:normal;color:#7fc8ff;font-size:2vh}.dd .mn{color:var(--soft);text-align:right;padding-right:1.2vw}.dd .mx{padding-left:1.2vw}
+.bar{position:relative;height:1vh;border-radius:1vh;background:rgba(255,255,255,.1)}.bar i{position:absolute;top:0;bottom:0;border-radius:1vh;background:linear-gradient(90deg,var(--aqua),var(--coral))}
+.calday{font-size:2.2vh;color:var(--aqua);margin:2.6vh 0 .6vh}
+.calhead{display:flex;align-items:center;margin-bottom:2vh;padding-right:9vh}
+#sheet .calhead h2{margin:0 1.5vw;min-width:32vh;text-align:center}
+.nav{width:6.5vh;height:6.5vh;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:300 4vh/1 Sora,sans-serif;cursor:pointer}
+.calwrap{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);grid-column-gap:2.5vw}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.wd{text-align:center;font-size:1.8vh;color:var(--soft);padding-bottom:1vh}
+.cd{display:block;height:9.6vh;margin:.3vh;padding:.7vh .5vw;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid transparent;color:#fff;text-align:left;overflow:hidden;cursor:pointer;font:inherit;transition:background .3s,border-color .3s}
+.cd.off{background:none;cursor:default}
+.cd b{display:inline-block;font-weight:500;font-size:2vh;margin-bottom:.3vh;padding:0 .6vh;border-radius:1vh}
+.cd span{display:block;font-size:1.6vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid var(--lila);padding-left:.4vw;margin-top:.2vh;color:rgba(255,255,255,.88)}
+.cd em{font-style:normal;font-size:1.5vh;color:var(--soft)}
+.cd.hoy b{color:var(--deep);background:var(--aqua)}
+.cd.sel{border-color:var(--aqua);background:rgba(127,227,214,.13)}
+.side .calday{margin-top:0;font-size:2.6vh}
+#sheet .ev time{width:12vh}
+#sheet iframe,#sbdata iframe{width:100%;height:100%;border:0;display:block}
+#sbdata{position:fixed;top:0;left:0;right:0;bottom:0;opacity:0;pointer-events:none;transition:opacity 1.6s;background:var(--deep)}
+#sbdata::after{content:"";position:absolute;top:0;left:0;right:0;bottom:0}
+body.standby.sbdata #sbdata{opacity:1;pointer-events:auto}
+body.standby.sbdata #standby{opacity:0}
+.ph{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:5vh 8vw;background:radial-gradient(ellipse at 30% 20%,#25456f,#0b1e33 70%)}
+.ph b{font-weight:300;font-size:6vh;margin-bottom:2vh}.ph span{color:var(--soft);font-size:2.6vh;max-width:60ch}
+</style>
+<div id="sbdata"></div>
+<div id="veil"></div>
+<div id="sheet" class="glass"><button id="close" aria-label="Cerrar">×</button><div id="sheetIn"></div></div>
+<div id="toast" class="glass"></div>
+
+<script>
+{
+/* ===== CONFIGURACIÓN: lo único que tendrás que tocar ===== */
+const CONFIG = {
+  lat: 40.4168, lon: -3.7038, lugar: 'Madrid',
+  appsScriptUrl: '',          // URL del Apps Script (fotos de Drive + Google Calendar)
+  espanaUrl: 'https://sermase.github.io/Espana-en-datos/pantalla/',
+  standbyFrasesSeconds: 40,  // en espera: reloj + frases…
+  standbyDatosSeconds: 90,   // …alternando con España en datos
+  slideSeconds: 14,           // segundos por foto
+  fraseSeconds: 25,           // segundos por frase
+  idleSeconds: 90,            // sin tocar -> modo espera
+  nightFrom: 0, nightTo: 7,   // horas del modo noche automático
+  bootSeconds: 10,
+  apps: { frameo: 'net.frameo.frame', youtube: 'com.teamsmart.videomanager.tv' }
+};
+const FRASES = {"refranes": [{"id": "r001", "texto": "A quien madruga, Dios le ayuda.", "significado": "El esfuerzo temprano tiene recompensa.", "tema": "trabajo", "momento": "manana"}, {"id": "r002", "texto": "No por mucho madrugar amanece más temprano.", "significado": "Las cosas llevan su tiempo; las prisas no lo aceleran.", "tema": "paciencia", "momento": "manana"}, {"id": "r003", "texto": "Más vale tarde que nunca.", "significado": "Mejor hacer algo con retraso que no hacerlo.", "tema": "vida"}, {"id": "r004", "texto": "Al mal tiempo, buena cara.", "significado": "Ante las dificultades, buen ánimo.", "tema": "actitud", "meteo": "lluvia"}, {"id": "r005", "texto": "Más vale pájaro en mano que ciento volando.", "significado": "Mejor algo seguro que mucho incierto.", "tema": "prudencia"}, {"id": "r006", "texto": "En casa del herrero, cuchillo de palo.", "significado": "A veces falta justo lo que uno sabe hacer.", "tema": "humor"}, {"id": "r007", "texto": "Dime con quién andas y te diré quién eres.", "significado": "Las compañías dicen mucho de uno.", "tema": "amistad"}, {"id": "r008", "texto": "Quien tiene un amigo, tiene un tesoro.", "significado": "La amistad verdadera vale más que el oro.", "tema": "amistad"}, {"id": "r009", "texto": "Agua que no has de beber, déjala correr.", "significado": "No te metas en lo que no te corresponde.", "tema": "prudencia"}, {"id": "r010", "texto": "Camarón que se duerme, se lo lleva la corriente.", "significado": "Quien se descuida, pierde la oportunidad.", "tema": "trabajo"}, {"id": "r011", "texto": "No hay mal que por bien no venga.", "significado": "De lo malo también sale algo bueno.", "tema": "actitud"}, {"id": "r012", "texto": "Ojos que no ven, corazón que no siente.", "significado": "Lo que no se sabe no duele.", "tema": "vida"}, {"id": "r013", "texto": "Perro ladrador, poco mordedor.", "significado": "Quien mucho amenaza, poco hace.", "tema": "carácter"}, {"id": "r014", "texto": "A caballo regalado no le mires el diente.", "significado": "Los regalos se agradecen, no se examinan.", "tema": "gratitud"}, {"id": "r015", "texto": "El que la sigue, la consigue.", "significado": "La constancia lleva al éxito.", "tema": "constancia"}, {"id": "r016", "texto": "Poco a poco se va lejos.", "significado": "Paso a paso se llega a cualquier meta.", "tema": "constancia"}, {"id": "r017", "texto": "Gota a gota, el agua horada la roca.", "significado": "La perseverancia vence lo imposible.", "tema": "constancia", "meteo": "lluvia"}, {"id": "r018", "texto": "Del dicho al hecho hay mucho trecho.", "significado": "Prometer es fácil; cumplir, no tanto.", "tema": "acción"}, {"id": "r019", "texto": "Obras son amores, que no buenas razones.", "significado": "El cariño se demuestra con hechos.", "tema": "amor"}, {"id": "r020", "texto": "No dejes para mañana lo que puedas hacer hoy.", "significado": "Contra la procrastinación.", "tema": "acción"}, {"id": "r021", "texto": "Cuando el río suena, agua lleva.", "significado": "Todo rumor tiene algo de verdad.", "tema": "vida"}, {"id": "r022", "texto": "Más sabe el diablo por viejo que por diablo.", "significado": "La experiencia es la mejor maestra.", "tema": "sabiduría"}, {"id": "r023", "texto": "En boca cerrada no entran moscas.", "significado": "A veces lo mejor es callar.", "tema": "prudencia"}, {"id": "r024", "texto": "Quien siembra vientos, recoge tempestades.", "significado": "Lo que haces mal acaba volviendo.", "tema": "consecuencias", "meteo": "viento"}, {"id": "r025", "texto": "A buen entendedor, pocas palabras bastan.", "significado": "Quien entiende no necesita explicaciones largas.", "tema": "sabiduría"}, {"id": "r026", "texto": "Más vale prevenir que curar.", "significado": "Anticiparse evita problemas.", "tema": "prudencia"}, {"id": "r027", "texto": "Zapatero, a tus zapatos.", "significado": "Cada uno a lo suyo.", "tema": "trabajo"}, {"id": "r028", "texto": "El hábito no hace al monje.", "significado": "Las apariencias no definen a nadie.", "tema": "carácter"}, {"id": "r029", "texto": "Las apariencias engañan.", "significado": "No juzgues por lo que ves a primera vista.", "tema": "carácter"}, {"id": "r030", "texto": "Al pan, pan, y al vino, vino.", "significado": "Hablar claro y sin rodeos.", "tema": "carácter"}, {"id": "r031", "texto": "Con pan y vino se anda el camino.", "significado": "Con lo básico bien cubierto se puede con todo.", "tema": "vida"}, {"id": "r032", "texto": "Barriga llena, corazón contento.", "significado": "Bien comido, todo se ve mejor.", "tema": "humor"}, {"id": "r033", "texto": "Quien bien te quiere te hará llorar.", "significado": "Quien te aprecia te dice verdades incómodas.", "tema": "amor"}, {"id": "r034", "texto": "Donde hubo fuego, cenizas quedan.", "significado": "Los grandes amores dejan huella.", "tema": "amor"}, {"id": "r035", "texto": "Ande yo caliente, y ríase la gente.", "significado": "Primero la comodidad, luego el qué dirán.", "tema": "humor", "meteo": "frio"}, {"id": "r036", "texto": "Cada maestrillo tiene su librillo.", "significado": "Cada uno tiene su manera de hacer las cosas.", "tema": "trabajo"}, {"id": "r037", "texto": "Haz el bien y no mires a quién.", "significado": "La bondad no debe hacer distinciones.", "tema": "bondad"}, {"id": "r038", "texto": "De tal palo, tal astilla.", "significado": "Los hijos se parecen a los padres.", "tema": "familia"}, {"id": "r039", "texto": "La unión hace la fuerza.", "significado": "Juntos se llega más lejos.", "tema": "familia"}, {"id": "r040", "texto": "Casa donde no hay harina, todo es mohína.", "significado": "Las estrecheces traen discusiones.", "tema": "familia"}, {"id": "r041", "texto": "Cuentas claras, amistades largas.", "significado": "El dinero bien hablado no rompe amistades.", "tema": "dinero"}, {"id": "r042", "texto": "El dinero no da la felicidad.", "significado": "Lo importante no se compra.", "tema": "dinero"}, {"id": "r043", "texto": "Grano a grano, hinche la gallina el papo.", "significado": "El ahorro constante se nota.", "tema": "dinero"}, {"id": "r044", "texto": "Quien guarda, halla.", "significado": "El que ahorra, tiene cuando lo necesita.", "tema": "dinero"}, {"id": "r045", "texto": "Lo barato sale caro.", "significado": "La mala calidad acaba costando más.", "tema": "dinero"}, {"id": "r046", "texto": "Echar margaritas a los cerdos.", "significado": "Ofrecer algo valioso a quien no lo aprecia.", "tema": "humor"}, {"id": "r047", "texto": "No hay peor sordo que el que no quiere oír.", "significado": "Contra la cerrazón no hay argumento.", "tema": "carácter"}, {"id": "r048", "texto": "A palabras necias, oídos sordos.", "significado": "No hagas caso a las tonterías.", "tema": "actitud"}, {"id": "r049", "texto": "Mal de muchos, consuelo de tontos.", "significado": "Que otros sufran lo mismo no arregla nada.", "tema": "sabiduría"}, {"id": "r050", "texto": "Donde las dan, las toman.", "significado": "Quien hace algo, se expone a recibirlo.", "tema": "consecuencias"}, {"id": "r051", "texto": "Más vale maña que fuerza.", "significado": "La inteligencia supera a la fuerza bruta.", "tema": "sabiduría"}, {"id": "r052", "texto": "Quien mucho abarca, poco aprieta.", "significado": "No intentes hacerlo todo a la vez.", "tema": "trabajo"}, {"id": "r053", "texto": "Vísteme despacio, que tengo prisa.", "significado": "Con prisas, las cosas salen peor.", "tema": "paciencia"}, {"id": "r054", "texto": "Con paciencia se gana el cielo.", "significado": "La paciencia siempre recompensa.", "tema": "paciencia"}, {"id": "r055", "texto": "Despacio se llega lejos.", "significado": "Sin prisa pero sin pausa.", "tema": "paciencia"}, {"id": "r056", "texto": "Nunca es tarde si la dicha es buena.", "significado": "Lo bueno se agradece aunque llegue tarde.", "tema": "vida"}, {"id": "r057", "texto": "Año de nieves, año de bienes.", "significado": "La nieve en invierno anuncia buena cosecha.", "tema": "campo", "meteo": "nieve", "mes": 1}, {"id": "r058", "texto": "Agua de enero, cada gota vale dinero.", "significado": "La lluvia de enero es oro para el campo.", "tema": "campo", "meteo": "lluvia", "mes": 1}, {"id": "r059", "texto": "En enero, se hiela el agua en el puchero.", "significado": "Enero es el mes más frío.", "tema": "campo", "meteo": "frio", "mes": 1}, {"id": "r060", "texto": "Por San Blas, la cigüeña verás.", "significado": "Hacia el 3 de febrero vuelven las cigüeñas.", "tema": "campo", "mes": 2}, {"id": "r061", "texto": "Febrerillo el loco, un día peor que otro.", "significado": "Febrero tiene un tiempo muy cambiante.", "tema": "campo", "mes": 2}, {"id": "r062", "texto": "Cuando marzo mayea, mayo marcea.", "significado": "Si marzo es cálido, mayo será fresco.", "tema": "campo", "mes": 3}, {"id": "r063", "texto": "Marzo ventoso y abril lluvioso sacan a mayo florido y hermoso.", "significado": "Viento y lluvia preparan la primavera.", "tema": "campo", "meteo": "viento", "mes": 3}, {"id": "r064", "texto": "En abril, aguas mil.", "significado": "Abril es mes de lluvias.", "tema": "campo", "meteo": "lluvia", "mes": 4}, {"id": "r065", "texto": "Las mañanitas de abril son muy dulces de dormir.", "significado": "En primavera cuesta madrugar.", "tema": "humor", "momento": "manana", "mes": 4}, {"id": "r066", "texto": "Hasta el cuarenta de mayo, no te quites el sayo.", "significado": "No guardes el abrigo hasta bien entrado junio.", "tema": "campo", "mes": 5}, {"id": "r067", "texto": "Junio, hoz en puño.", "significado": "Junio es tiempo de siega.", "tema": "campo", "mes": 6}, {"id": "r068", "texto": "En julio, beber y sudar, y el fresco en vano buscar.", "significado": "Julio es puro calor.", "tema": "campo", "meteo": "calor", "mes": 7}, {"id": "r069", "texto": "Agosto, frío en rostro.", "significado": "A finales de agosto ya refresca.", "tema": "campo", "mes": 8}, {"id": "r070", "texto": "Septiembre, o lleva los puentes o seca las fuentes.", "significado": "Septiembre trae tormentas o sequía.", "tema": "campo", "mes": 9}, {"id": "r071", "texto": "En octubre, echa pan y cubre.", "significado": "Octubre es mes de sembrar el cereal.", "tema": "campo", "mes": 10}, {"id": "r072", "texto": "A cada cerdo le llega su San Martín.", "significado": "Tarde o temprano, a todos nos llega lo nuestro.", "tema": "consecuencias", "mes": 11}, {"id": "r073", "texto": "Por los Santos, nieve en los altos.", "significado": "A primeros de noviembre nieva en la montaña.", "tema": "campo", "meteo": "nieve", "mes": 11}, {"id": "r074", "texto": "Por Santa Lucía, mengua la noche y crece el día.", "significado": "Hacia el 13 de diciembre empiezan a alargarse las tardes.", "tema": "campo", "mes": 12}, {"id": "r075", "texto": "Diciembre, mes de nieve y de turrón.", "significado": "Frío fuera, dulces dentro.", "tema": "humor", "meteo": "frio", "mes": 12}, {"id": "r076", "texto": "Cielo empedrado, suelo mojado.", "significado": "Nubes aborregadas anuncian lluvia.", "tema": "tiempo", "meteo": "nubes"}, {"id": "r077", "texto": "Arreboles al oriente, agua al día siguiente.", "significado": "El cielo rojo al amanecer anuncia lluvia.", "tema": "tiempo", "meteo": "nubes", "momento": "manana"}, {"id": "r078", "texto": "Cuando la luna se pone el capote, señal de agua.", "significado": "Un halo en la luna anuncia lluvia.", "tema": "tiempo", "meteo": "lluvia", "momento": "noche"}, {"id": "r079", "texto": "Nunca llueve a gusto de todos.", "significado": "Lo que a unos alegra, a otros fastidia.", "tema": "vida", "meteo": "lluvia"}, {"id": "r080", "texto": "Tras la tempestad viene la calma.", "significado": "Lo malo también pasa.", "tema": "actitud", "meteo": "lluvia"}, {"id": "r081", "texto": "El sol sale para todos.", "significado": "Todos tenemos las mismas oportunidades de empezar.", "tema": "actitud", "meteo": "sol"}, {"id": "r082", "texto": "Una golondrina no hace verano.", "significado": "Un caso aislado no es la norma.", "tema": "sabiduría", "meteo": "calor"}, {"id": "r083", "texto": "Cada día tiene su afán.", "significado": "Vive el día de hoy sin agobiarte por el de mañana.", "tema": "actitud"}, {"id": "r084", "texto": "La noche es buena consejera.", "significado": "Antes de decidir, consúltalo con la almohada.", "tema": "sabiduría", "momento": "noche"}, {"id": "r085", "texto": "De noche, todos los gatos son pardos.", "significado": "En la oscuridad no se distinguen las cosas.", "tema": "humor", "momento": "noche"}, {"id": "r086", "texto": "Quien canta, sus males espanta.", "significado": "La música aleja las penas.", "tema": "actitud"}, {"id": "r087", "texto": "Al que no quiere caldo, tres tazas.", "significado": "Te toca justo lo que no querías.", "tema": "humor"}, {"id": "r088", "texto": "Genio y figura, hasta la sepultura.", "significado": "El carácter no se cambia.", "tema": "carácter"}, {"id": "r089", "texto": "Más vale una vez colorado que ciento amarillo.", "significado": "Mejor pasar un mal rato diciendo la verdad que callar siempre.", "tema": "carácter"}, {"id": "r090", "texto": "El saber no ocupa lugar.", "significado": "Nunca sobra aprender.", "tema": "sabiduría"}, {"id": "r091", "texto": "La práctica hace al maestro.", "significado": "Se aprende haciendo.", "tema": "constancia"}, {"id": "r092", "texto": "Querer es poder.", "significado": "Con voluntad, casi todo es posible.", "tema": "actitud"}, {"id": "r093", "texto": "Cría fama y échate a dormir.", "significado": "La reputación, buena o mala, cuesta cambiarla.", "tema": "carácter", "momento": "noche"}, {"id": "r094", "texto": "Hoy por ti, mañana por mí.", "significado": "Ayudar hoy es recibir ayuda mañana.", "tema": "bondad"}, {"id": "r095", "texto": "Es de bien nacido ser agradecido.", "significado": "La gratitud dice mucho de una persona.", "tema": "gratitud"}, {"id": "r096", "texto": "Más vale estar solo que mal acompañado.", "significado": "Mejor la soledad que una mala compañía.", "tema": "amistad"}, {"id": "r097", "texto": "Los amigos de mis amigos son mis amigos.", "significado": "La confianza se comparte.", "tema": "amistad"}, {"id": "r098", "texto": "Contigo, pan y cebolla.", "significado": "Con quien quieres, lo demás da igual.", "tema": "amor"}, {"id": "r099", "texto": "Mente sana en cuerpo sano.", "significado": "Cuidar el cuerpo es cuidar la cabeza.", "tema": "salud"}, {"id": "r100", "texto": "Desayuna como un rey, come como un príncipe y cena como un mendigo.", "significado": "Lo fuerte, por la mañana; lo ligero, por la noche.", "tema": "salud", "momento": "manana"}, {"id": "r101", "texto": "Quien a buen árbol se arrima, buena sombra le cobija.", "significado": "Rodéate de buenos apoyos.", "tema": "amistad", "meteo": "sol"}, {"id": "r102", "texto": "No se ganó Zamora en una hora.", "significado": "Lo importante requiere tiempo.", "tema": "paciencia"}, {"id": "r103", "texto": "Al que madruga, café recién hecho.", "significado": "Versión moderna y apócrifa: madrugar tiene sus premios.", "tema": "humor", "momento": "manana"}, {"id": "r104", "texto": "Agua pasada no mueve molino.", "significado": "Lo pasado, pasado está.", "tema": "actitud"}, {"id": "r105", "texto": "Cada loco con su tema.", "significado": "Cada uno tiene sus manías.", "tema": "humor"}], "citas": [{"id": "c001", "texto": "Caminante, no hay camino, se hace camino al andar.", "autor": "Antonio Machado", "tema": "vida"}, {"id": "c002", "texto": "Despacito y buena letra: el hacer las cosas bien importa más que el hacerlas.", "autor": "Antonio Machado", "tema": "trabajo"}, {"id": "c003", "texto": "Yo soy yo y mi circunstancia.", "autor": "José Ortega y Gasset", "tema": "vida"}, {"id": "c004", "texto": "Sorprenderse, extrañarse, es comenzar a entender.", "autor": "José Ortega y Gasset", "tema": "sabiduría"}, {"id": "c005", "texto": "Venceréis, pero no convenceréis.", "autor": "Miguel de Unamuno", "tema": "carácter"}, {"id": "c006", "texto": "Procuremos ser más padres de nuestro porvenir que hijos de nuestro pasado.", "autor": "Miguel de Unamuno", "tema": "actitud"}, {"id": "c007", "texto": "El que lee mucho y anda mucho, ve mucho y sabe mucho.", "autor": "Miguel de Cervantes", "tema": "sabiduría"}, {"id": "c008", "texto": "Donde una puerta se cierra, otra se abre.", "autor": "Miguel de Cervantes", "tema": "actitud"}, {"id": "c009", "texto": "Cada uno es artífice de su ventura.", "autor": "Miguel de Cervantes", "tema": "actitud"}, {"id": "c010", "texto": "La libertad, Sancho, es uno de los más preciosos dones que a los hombres dieron los cielos.", "autor": "Miguel de Cervantes", "tema": "vida"}, {"id": "c011", "texto": "Lo bueno, si breve, dos veces bueno.", "autor": "Baltasar Gracián", "tema": "sabiduría"}, {"id": "c012", "texto": "Poderoso caballero es don Dinero.", "autor": "Francisco de Quevedo", "tema": "dinero"}, {"id": "c013", "texto": "Toda la vida es sueño, y los sueños, sueños son.", "autor": "Pedro Calderón de la Barca", "tema": "vida", "momento": "noche"}, {"id": "c014", "texto": "Esto es amor, quien lo probó lo sabe.", "autor": "Lope de Vega", "tema": "amor"}, {"id": "c015", "texto": "Poesía… eres tú.", "autor": "Gustavo Adolfo Bécquer", "tema": "amor"}, {"id": "c016", "texto": "Cualquier tiempo pasado fue mejor.", "autor": "Jorge Manrique", "tema": "vida"}, {"id": "c017", "texto": "Todo ser humano, si se lo propone, puede ser escultor de su propio cerebro.", "autor": "Santiago Ramón y Cajal", "tema": "constancia"}, {"id": "c018", "texto": "Odia el delito y compadece al delincuente.", "autor": "Concepción Arenal", "tema": "bondad"}, {"id": "c019", "texto": "La inspiración existe, pero tiene que encontrarte trabajando.", "autor": "Pablo Picasso", "tema": "trabajo"}, {"id": "c020", "texto": "No tengas miedo de la perfección: nunca la alcanzarás.", "autor": "Salvador Dalí", "tema": "humor"}, {"id": "c021", "texto": "No es pobre el que tiene poco, sino el que mucho desea.", "autor": "Séneca", "tema": "dinero"}, {"id": "c022", "texto": "Mientras enseñamos, aprendemos.", "autor": "Séneca", "tema": "sabiduría"}, {"id": "c023", "texto": "No hay viento favorable para quien no sabe adónde va.", "autor": "Séneca", "tema": "actitud", "meteo": "viento"}, {"id": "c024", "texto": "Lo que perturba a los hombres no son las cosas, sino las opiniones sobre las cosas.", "autor": "Epicteto", "tema": "calma"}, {"id": "c025", "texto": "Nadie se baña dos veces en el mismo río.", "autor": "Heráclito", "tema": "vida", "meteo": "lluvia"}, {"id": "c026", "texto": "Solo sé que no sé nada.", "autor": "Sócrates", "tema": "sabiduría"}, {"id": "c027", "texto": "Si tienes un jardín y una biblioteca, tienes todo lo que necesitas.", "autor": "Cicerón", "tema": "vida"}, {"id": "c028", "texto": "Aprovecha el día y confía lo menos posible en el mañana.", "autor": "Horacio", "tema": "actitud", "momento": "manana"}, {"id": "c029", "texto": "La fortuna sonríe a los audaces.", "autor": "Virgilio", "tema": "actitud"}, {"id": "c030", "texto": "Mente sana en cuerpo sano.", "autor": "Juvenal", "tema": "salud"}, {"id": "c031", "texto": "Un viaje de mil leguas comienza con un solo paso.", "autor": "Lao Tse", "tema": "constancia"}, {"id": "c032", "texto": "Pienso, luego existo.", "autor": "René Descartes", "tema": "sabiduría"}, {"id": "c033", "texto": "El corazón tiene razones que la razón no conoce.", "autor": "Blaise Pascal", "tema": "amor"}, {"id": "c034", "texto": "Lo mejor es enemigo de lo bueno.", "autor": "Voltaire", "tema": "trabajo"}, {"id": "c035", "texto": "Si he visto más lejos, es porque estoy sobre hombros de gigantes.", "autor": "Isaac Newton", "tema": "sabiduría"}, {"id": "c036", "texto": "En este mundo no hay nada seguro, salvo la muerte y los impuestos.", "autor": "Benjamin Franklin", "tema": "dinero"}, {"id": "c037", "texto": "Ser o no ser, esa es la cuestión.", "autor": "William Shakespeare", "tema": "vida"}, {"id": "c038", "texto": "Todas las familias felices se parecen; cada familia infeliz lo es a su manera.", "autor": "León Tolstói", "tema": "familia"}, {"id": "c039", "texto": "Puedo resistirlo todo, menos la tentación.", "autor": "Oscar Wilde", "tema": "humor"}, {"id": "c040", "texto": "Lo esencial es invisible a los ojos.", "autor": "Antoine de Saint-Exupéry", "tema": "amor"}, {"id": "c041", "texto": "La imaginación es más importante que el conocimiento.", "autor": "Albert Einstein", "tema": "sabiduría"}, {"id": "c042", "texto": "En la vida no hay nada que temer, solo hay que comprenderlo.", "autor": "Marie Curie", "tema": "calma"}, {"id": "c043", "texto": "Somos una forma de que el cosmos se conozca a sí mismo.", "autor": "Carl Sagan", "tema": "universo", "momento": "noche"}, {"id": "c044", "texto": "La violencia es el último recurso del incompetente.", "autor": "Isaac Asimov", "tema": "carácter"}, {"id": "c045", "texto": "Seguid hambrientos, seguid alocados.", "autor": "Steve Jobs", "tema": "actitud"}, {"id": "c046", "texto": "No hay nada más poderoso que una idea a la que le ha llegado su hora.", "autor": "Victor Hugo", "tema": "acción"}, {"id": "c047", "texto": "No hay camino que no se acabe, si no se le opone la pereza.", "autor": "Miguel de Cervantes", "tema": "constancia"}, {"id": "c048", "texto": "El hombre es por naturaleza un animal social.", "autor": "Aristóteles", "tema": "amistad"}, {"id": "c049", "texto": "Saber que se sabe lo que se sabe y que no se sabe lo que no se sabe: ese es el verdadero saber.", "autor": "Confucio", "tema": "sabiduría"}, {"id": "c050", "texto": "Es propio de hombres de cabezas medianas embestir contra todo aquello que no les cabe en la cabeza.", "autor": "Antonio Machado", "tema": "carácter"}]};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => (n < 10 ? '0' : '') + n;
+const isFully = typeof window.fully !== 'undefined';
+let meteoTag = 'sol';
+
+/* ---------- Iconos del tiempo ---------- */
+const ICO = {
+  sol: '<circle cx="32" cy="32" r="11" fill="#ffd27a"/><g stroke="#ffd27a" stroke-width="3" stroke-linecap="round"><path d="M32 8v6M32 50v6M8 32h6M50 32h6M15 15l4 4M45 45l4 4M15 49l4-4M45 19l4-4"/></g>',
+  luna: '<path d="M40 12a20 20 0 1012 30A16 16 0 0140 12z" fill="#dfe6ff"/>',
+  nubes: '<path d="M20 46a10 10 0 01-1-20 13 13 0 0125-3 9 9 0 011 18z" fill="#eef3fb"/>',
+  parcial: '<circle cx="24" cy="24" r="9" fill="#ffd27a"/><path d="M24 50a9 9 0 01-1-18 12 12 0 0123-3 8 8 0 011 16z" fill="#eef3fb"/>',
+  lluvia: '<path d="M20 38a10 10 0 01-1-20 13 13 0 0125-3 9 9 0 011 18z" fill="#dfe8f5"/><g stroke="#7fc8ff" stroke-width="3" stroke-linecap="round"><path d="M24 44l-3 8M33 44l-3 8M42 44l-3 8"/></g>',
+  nieve: '<path d="M20 38a10 10 0 01-1-20 13 13 0 0125-3 9 9 0 011 18z" fill="#eef3fb"/><g fill="#fff"><circle cx="24" cy="48" r="2.5"/><circle cx="33" cy="53" r="2.5"/><circle cx="42" cy="48" r="2.5"/></g>',
+  tormenta: '<path d="M20 36a10 10 0 01-1-20 13 13 0 0125-3 9 9 0 011 18z" fill="#c9d3e3"/><path d="M34 36l-7 12h7l-4 10 11-15h-7l4-7z" fill="#ffd27a"/>',
+  niebla: '<g stroke="#eef3fb" stroke-width="4" stroke-linecap="round"><path d="M12 24h40M8 34h44M14 44h36"/></g>'
+};
+function wmo(code, day) {
+  if (code === 0 || code === 1) return { i: day ? 'sol' : 'luna', d: code ? 'Casi despejado' : 'Despejado', t: 'sol' };
+  if (code === 2) return { i: 'parcial', d: 'Algunas nubes', t: 'nubes' };
+  if (code === 3) return { i: 'nubes', d: 'Nublado', t: 'nubes' };
+  if (code === 45 || code === 48) return { i: 'niebla', d: 'Niebla', t: 'nubes' };
+  if (code >= 51 && code <= 67) return { i: 'lluvia', d: code < 60 ? 'Llovizna' : 'Lluvia', t: 'lluvia' };
+  if (code >= 71 && code <= 77) return { i: 'nieve', d: 'Nieve', t: 'nieve' };
+  if (code >= 80 && code <= 82) return { i: 'lluvia', d: 'Chubascos', t: 'lluvia' };
+  if (code >= 85 && code <= 86) return { i: 'nieve', d: 'Chubascos de nieve', t: 'nieve' };
+  return { i: 'tormenta', d: 'Tormenta', t: 'lluvia' };
+}
+
+/* ---------- Reloj ---------- */
+function tick() {
+  const d = new Date(), h = d.getHours();
+  $('hm').innerHTML = pad(h) + '<b>:</b>' + pad(d.getMinutes());
+  $('sbclock').textContent = pad(h) + ':' + pad(d.getMinutes());
+  const ds = d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); $('date').textContent = ds.charAt(0).toUpperCase() + ds.slice(1);
+  $('greet').textContent = h < 6 ? 'Buenas noches' : h < 13 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches';
+  const night = CONFIG.nightFrom < CONFIG.nightTo ? (h >= CONFIG.nightFrom && h < CONFIG.nightTo) : (h >= CONFIG.nightFrom || h < CONFIG.nightTo);
+  if (night && !document.body.classList.contains('nightAuto')) { document.body.classList.add('night', 'nightAuto'); goStandby(); dim(true); }
+  if (!night && document.body.classList.contains('nightAuto')) { document.body.classList.remove('night', 'nightAuto'); dim(false); }
+}
+function dim(on) { if (isFully) try { fully.setScreenBrightness(on ? 8 : 180); } catch (e) {} }
+
+/* ---------- Fotos ---------- */
+function scene(a, b, c, sunY, h1, h2, h3) {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset=".6" stop-color="' + b + '"/><stop offset="1" stop-color="' + c + '"/></linearGradient><radialGradient id="s"><stop offset="0" stop-color="#fff6e0"/><stop offset=".35" stop-color="#ffd9a0" stop-opacity=".8"/><stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/></radialGradient></defs><rect width="1600" height="1000" fill="url(#g)"/><circle cx="1100" cy="' + sunY + '" r="260" fill="url(#s)"/><path d="M0 640 C300 520 520 600 800 560 S1300 470 1600 560 V1000 H0z" fill="' + h1 + '"/><path d="M0 760 C350 660 700 780 1000 700 S1450 650 1600 700 V1000 H0z" fill="' + h2 + '"/><path d="M0 880 C400 800 900 900 1600 820 V1000 H0z" fill="' + h3 + '"/></svg>';
+  return { type: 'image', url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) };
+}
+const DEMO = [
+  scene('#2b4a7a', '#e98f7e', '#ffd3a1', 560, '#7a5a8c', '#4a3d6b', '#2a2446'),
+  scene('#0f3b57', '#3d8ea3', '#bfe9e3', 420, '#2f6e72', '#1d4d57', '#0f2e3b'),
+  scene('#3a2f6b', '#a77cc7', '#ffc6c0', 600, '#5e4a86', '#3b2f62', '#211b3d'),
+  scene('#1e5a8a', '#8fc3e6', '#f3f0de', 300, '#6f8f6a', '#4d6e52', '#2d4535')
+];
+let photos = DEMO.slice(), pi = 0, cur = 0, slideTimer;
+function showSlide() {
+  clearTimeout(slideTimer);
+  if (!photos.length) return;
+  const p = photos[pi % photos.length]; pi++;
+  const next = $('s' + (1 - cur)), prev = $('s' + cur);
+  let wait = CONFIG.slideSeconds * 1000;
+  if (p.type === 'video') {
+    next.innerHTML = '<video muted playsinline autoplay></video>';
+    const v = next.firstChild; v.src = p.url;
+    v.onended = showSlide; v.onerror = showSlide; wait = 45000;
+  } else {
+    next.innerHTML = '<div class="img"></div>';
+    next.firstChild.style.backgroundImage = 'url("' + p.url.replace(/"/g, '%22') + '")';
+  }
+  next.classList.add('on'); prev.classList.remove('on');
+  setTimeout(() => { if (!prev.classList.contains('on')) prev.innerHTML = ''; }, 2600);
+  cur = 1 - cur;
+  slideTimer = setTimeout(showSlide, wait);
+}
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+
+/* ---------- Nubes y lluvia según el tiempo ---------- */
+function buildSky(tag) {
+  const sky = $('sky'); sky.innerHTML = '';
+  const n = tag === 'sol' ? 3 : tag === 'nubes' ? 7 : 6;
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('div'); c.className = 'cloud';
+    const w = 30 + Math.random() * 35;
+    c.style.width = w + 'vw'; c.style.height = (w * .32) + 'vw';
+    c.style.top = (Math.random() * 45 - 8) + 'vh';
+    c.style.opacity = tag === 'sol' ? .35 : .6;
+    const dur = 90 + Math.random() * 110;
+    c.style.animationDuration = dur + 's'; c.style.animationDelay = (-Math.random() * dur) + 's';
+    sky.appendChild(c);
+  }
+}
+const cv = $('fx'), cx = cv.getContext('2d'); let drops = [], fxMode = '';
+function sizeFx() { cv.width = innerWidth; cv.height = innerHeight; }
+function setFx(tag) {
+  fxMode = (tag === 'lluvia' || tag === 'nieve') ? tag : '';
+  drops = [];
+  for (let i = 0; i < (fxMode === 'nieve' ? 70 : 90); i++) drops.push({ x: Math.random() * cv.width, y: Math.random() * cv.height, v: fxMode === 'nieve' ? .6 + Math.random() : 9 + Math.random() * 6, r: 1 + Math.random() * 2.2 });
+}
+function loopFx() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  if (fxMode && !document.body.classList.contains('night')) {
+    cx.strokeStyle = 'rgba(200,225,255,.35)'; cx.fillStyle = 'rgba(255,255,255,.8)'; cx.lineWidth = 1.2;
+    for (const d of drops) {
+      if (fxMode === 'lluvia') { cx.beginPath(); cx.moveTo(d.x, d.y); cx.lineTo(d.x - 2, d.y + 14); cx.stroke(); }
+      else { cx.beginPath(); cx.arc(d.x + Math.sin(d.y / 40) * 8, d.y, d.r, 0, 6.3); cx.fill(); }
+      d.y += d.v; if (d.y > cv.height) { d.y = -20; d.x = Math.random() * cv.width; }
+    }
+  }
+  requestAnimationFrame(loopFx);
+}
+
+/* ---------- El tiempo (Open-Meteo, sin clave) ---------- */
+const isoLocal = h => h.getFullYear() + '-' + pad(h.getMonth() + 1) + '-' + pad(h.getDate()) + 'T' + pad(h.getHours()) + ':00';
+const dayH = hh => hh >= 8 && hh < 19;
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+function makeDemoW() {
+  const t = new Date(); t.setMinutes(0, 0, 0);
+  const w = { current: { temperature_2m: 11, apparent_temperature: 9, relative_humidity_2m: 68, wind_speed_10m: 12, weather_code: 2, is_day: 1 }, hourly: { time: [], temperature_2m: [], weather_code: [], precipitation_probability: [] }, daily: { time: [], weather_code: [], temperature_2m_max: [], temperature_2m_min: [], precipitation_probability_max: [], sunrise: [], sunset: [] }, demo: true };
+  const codes = [2, 2, 3, 3, 61, 61, 63, 3, 2, 1, 1, 0];
+  for (let i = 0; i < 48; i++) {
+    const h = new Date(t.getTime() + i * 36e5), c = codes[i % 12];
+    w.hourly.time.push(isoLocal(h)); w.hourly.temperature_2m.push(9 + 5 * Math.sin((h.getHours() - 9) / 24 * 2 * Math.PI));
+    w.hourly.weather_code.push(c); w.hourly.precipitation_probability.push(c >= 61 ? 70 : c === 3 ? 25 : 5);
+  }
+  const dc = [2, 61, 3, 0, 1, 71, 2], mx = [14, 11, 12, 15, 16, 8, 10], mn = [5, 6, 4, 3, 6, 0, 2];
+  for (let d = 0; d < 7; d++) {
+    const x = new Date(t); x.setDate(x.getDate() + d); const ds = isoLocal(x).slice(0, 10);
+    w.daily.time.push(ds); w.daily.weather_code.push(dc[d]); w.daily.temperature_2m_max.push(mx[d]); w.daily.temperature_2m_min.push(mn[d]);
+    w.daily.precipitation_probability_max.push(dc[d] >= 61 ? 75 : dc[d] === 3 ? 20 : 5); w.daily.sunrise.push(ds + 'T08:27'); w.daily.sunset.push(ds + 'T17:49');
+  }
+  return w;
+}
+let W = null;
+async function loadWeather() {
+  let w;
+  try {
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + CONFIG.lat + '&longitude=' + CONFIG.lon + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FMadrid&forecast_days=7');
+    w = await r.json(); if (!w.current) throw 0;
+  } catch (e) { w = makeDemoW(); }
+  W = w;
+  const c = w.current, k = wmo(c.weather_code, c.is_day);
+  $('wico').innerHTML = ICO[k.i];
+  $('wtemp').textContent = Math.round(c.temperature_2m) + '°';
+  $('wdesc').textContent = k.d + ' · ' + Math.round(w.daily.temperature_2m_max[0]) + '° / ' + Math.round(w.daily.temperature_2m_min[0]) + '°';
+  let s = w.hourly.time.indexOf(isoLocal(new Date())); if (s < 0) s = 0;
+  let html = '';
+  for (let i = 1; i <= 4; i++) {
+    const j = s + i * 2; if (j >= w.hourly.time.length) break;
+    const hh = +w.hourly.time[j].slice(11, 13), hk = wmo(w.hourly.weather_code[j], dayH(hh));
+    html += '<div class="h">' + pad(hh) + 'h<svg viewBox="0 0 64 64">' + ICO[hk.i] + '</svg><b>' + Math.round(w.hourly.temperature_2m[j]) + '°</b></div>';
+  }
+  $('hours').innerHTML = html;
+  $('wtag').textContent = w.demo ? 'Tiempo de ejemplo · en el marco será el real de ' + CONFIG.lugar : CONFIG.lugar;
+  if (k.t !== meteoTag || !$('sky').children.length) { meteoTag = k.t; buildSky(k.t); setFx(k.t); }
+  if (sheetKind === 'tiempo') $('sheetIn').innerHTML = weatherSheet();
+}
+function weatherSheet() {
+  const w = W; if (!w) return '<h2>Cargando el cielo…</h2>';
+  const c = w.current, k = wmo(c.weather_code, c.is_day);
+  const st = [['Cielo', k.d], ['Sensación', Math.round(c.apparent_temperature) + '°'], ['Humedad', Math.round(c.relative_humidity_2m) + ' %'], ['Viento', Math.round(c.wind_speed_10m) + ' km/h'], ['Amanecer', w.daily.sunrise[0].slice(11, 16)], ['Atardecer', w.daily.sunset[0].slice(11, 16)]];
+  let h = '<h2>El tiempo en ' + esc(CONFIG.lugar) + '</h2><div class="now"><svg viewBox="0 0 64 64">' + ICO[k.i] + '</svg><div class="t">' + Math.round(c.temperature_2m) + '°</div><div class="stats">' + st.map(x => '<div class="stat"><small>' + x[0] + '</small><b>' + esc(x[1]) + '</b></div>').join('') + '</div></div>';
+  let s = w.hourly.time.indexOf(isoLocal(new Date())); if (s < 0) s = 0;
+  h += '<h4>Próximas 24 horas</h4><div class="hscroll">';
+  for (let j = s; j < Math.min(s + 24, w.hourly.time.length); j++) {
+    const hh = +w.hourly.time[j].slice(11, 13), q = wmo(w.hourly.weather_code[j], dayH(hh)), p = w.hourly.precipitation_probability[j];
+    h += '<div class="hc">' + (j === s ? 'Ahora' : pad(hh) + 'h') + '<svg viewBox="0 0 64 64">' + ICO[q.i] + '</svg><b>' + Math.round(w.hourly.temperature_2m[j]) + '°</b><em>' + (p >= 10 ? p + ' %' : '&nbsp;') + '</em></div>';
+  }
+  h += '</div><h4>Próximos 7 días</h4>';
+  const lo = Math.min.apply(null, w.daily.temperature_2m_min), hi = Math.max.apply(null, w.daily.temperature_2m_max), sp = Math.max(1, hi - lo);
+  w.daily.time.forEach((d, i) => {
+    const dt = new Date(d + 'T12:00'), q = wmo(w.daily.weather_code[i], 1), mn = w.daily.temperature_2m_min[i], mx = w.daily.temperature_2m_max[i], p = w.daily.precipitation_probability_max[i];
+    h += '<div class="dd"><span>' + (i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : DIAS[dt.getDay()] + ' ' + dt.getDate()) + '</span><svg viewBox="0 0 64 64">' + ICO[q.i] + '</svg><em>' + (p >= 10 ? p + ' %' : '') + '</em><span class="mn">' + Math.round(mn) + '°</span><div class="bar"><i style="left:' + ((mn - lo) / sp * 100).toFixed(1) + '%;right:' + ((hi - mx) / sp * 100).toFixed(1) + '%"></i></div><span class="mx">' + Math.round(mx) + '°</span></div>';
+  });
+  if (w.demo) h += '<div class="tag">Datos de ejemplo · en el marco serán los reales</div>';
+  return h;
+}
+
+/* ---------- Drive + Calendar (Apps Script) ---------- */
+let EVS = [], EVDEMO = true;
+function demoEvents() {
+  const at = (k, h, mi) => { const x = new Date(); x.setDate(x.getDate() + k); x.setHours(h, mi, 0, 0); return x.toISOString(); };
+  return [
+    { title: 'Revisión del coche', start: at(-5, 9, 30) }, { title: 'Cumple de la abuela', start: at(-2, 0, 0), allDay: true },
+    { title: 'Recoger paquete en correos', start: at(0, 18, 30) }, { title: 'Cena en casa', start: at(0, 21, 0) },
+    { title: 'Cumpleaños de un amigo', start: at(1, 0, 0), allDay: true }, { title: 'Entreno', start: at(1, 8, 0) }, { title: 'Reunión de equipo', start: at(1, 10, 30) },
+    { title: 'Dentista', start: at(2, 17, 0) }, { title: 'Cine', start: at(4, 20, 15) }, { title: 'Comida familiar', start: at(5, 14, 0) }, { title: 'Mercadillo', start: at(6, 11, 0) },
+    { title: 'Entreno', start: at(8, 8, 0) }, { title: 'Cena de empresa', start: at(10, 21, 0) }, { title: 'Lotería', start: at(15, 9, 0) }, { title: 'Nochebuena', start: at(17, 0, 0), allDay: true }
+  ];
+}
+const evRow = e => { const d = new Date(e.start); return '<div class="ev"><time>' + (e.allDay ? 'Todo' : pad(d.getHours()) + ':' + pad(d.getMinutes())) + '</time><i style="background:' + esc(e.color || '') + '"></i><span>' + esc(e.title) + '</span></div>'; };
+function renderEvents(evs, demo) {
+  EVS = evs; EVDEMO = demo;
+  const t = new Date(), today = t.toDateString(), tm = new Date(t.getTime() + 864e5).toDateString();
+  const hoy = evs.filter(e => new Date(e.start).toDateString() === today), man = evs.filter(e => new Date(e.start).toDateString() === tm);
+  let h = '<div class="day">Hoy</div>' + (hoy.length ? hoy.slice(0, 3).map(evRow).join('') : '<div class="empty">Día despejado. Ni una nube en la agenda.</div>');
+  h += '<div class="day">Mañana</div>' + (man.length ? man.slice(0, 2).map(evRow).join('') : '<div class="empty">Nada todavía.</div>');
+  $('evs').innerHTML = h;
+  $('ctag').textContent = demo ? 'Eventos de ejemplo · en el marco saldrá tu Google Calendar' : '';
+  if (sheetKind === 'agenda') $('sheetIn').innerHTML = calSheet();
+}
+const dkey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+let calMonth = null, calSel = null;
+function calSheet() {
+  const t = new Date();
+  if (!calMonth) calMonth = new Date(t.getFullYear(), t.getMonth(), 1);
+  if (!calSel) calSel = dkey(t);
+  const by = {}; EVS.forEach(e => { const k = dkey(new Date(e.start)); (by[k] = by[k] || []).push(e); });
+  const y = calMonth.getFullYear(), m = calMonth.getMonth(), first = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+  let g = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(d => '<div class="wd">' + d + '</div>').join('');
+  for (let i = 0; i < first; i++) g += '<div class="cd off"></div>';
+  for (let d = 1; d <= days; d++) {
+    const k = y + '-' + pad(m + 1) + '-' + pad(d), ev = by[k] || [];
+    g += '<div role="button" class="cd' + (k === dkey(t) ? ' hoy' : '') + (k === calSel ? ' sel' : '') + '" data-day="' + k + '"><b>' + d + '</b>' + ev.slice(0, 2).map(e => '<span style="border-color:' + esc(e.color || '') + '">' + esc(e.title) + '</span>').join('') + (ev.length > 2 ? '<em>+' + (ev.length - 2) + ' más</em>' : '') + '</div>';
+  }
+  const sd = new Date(calSel + 'T12:00'), list = by[calSel] || [];
+  const mes = cap(calMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }));
+  return '<div class="calhead"><button class="nav" data-nav="-1" aria-label="Mes anterior">‹</button><h2>' + esc(mes) + '</h2><button class="nav" data-nav="1" aria-label="Mes siguiente">›</button></div>' +
+    '<div class="calwrap"><div class="grid">' + g + '</div><div class="side"><div class="calday">' + esc(cap(sd.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))) + '</div>' +
+    (list.length ? list.map(evRow).join('') : '<div class="empty">Nada este día. Plan libre.</div>') + '</div></div>' +
+    (EVDEMO ? '<div class="tag">Eventos de ejemplo · en el marco saldrá tu Google Calendar</div>' : '');
+}
+async function loadGoogle() {
+  if (!CONFIG.appsScriptUrl) { renderEvents(demoEvents(), true); return; }
+  try {
+    const r = await fetch(CONFIG.appsScriptUrl); const j = await r.json();
+    if (j.photos && j.photos.length) { const first = photos[0] === DEMO[0]; photos = shuffle(j.photos); if (first) { pi = 0; showSlide(); } }
+    renderEvents(j.events || [], false);
+  } catch (e) { if (!EVS.length) renderEvents(demoEvents(), true); }
+}
+
+/* ---------- Refranes y citas ---------- */
+let used = [];
+try { used = JSON.parse(localStorage.getItem('frasesUsadas') || '[]'); } catch (e) {}
+function pickFrase(tipo) {
+  const now = new Date(), mes = now.getMonth() + 1, h = now.getHours();
+  const momento = h >= 6 && h < 12 ? 'manana' : (h >= 21 || h < 6) ? 'noche' : '';
+  let pool = (tipo === 'cita' ? FRASES.citas : FRASES.refranes).filter(f => (!f.mes || f.mes === mes) && (!f.momento || f.momento === momento));
+  let fresh = pool.filter(f => used.indexOf(f.id) < 0);
+  if (!fresh.length) { used = used.filter(id => !pool.some(f => f.id === id)); fresh = pool; }
+  const bag = [];
+  fresh.forEach(f => { let w = 1; if (f.mes) w += 4; if (f.meteo && f.meteo === meteoTag) w += 4; if (f.momento) w += 2; for (let i = 0; i < w; i++) bag.push(f); });
+  const f = bag[Math.floor(Math.random() * bag.length)];
+  used.push(f.id); try { localStorage.setItem('frasesUsadas', JSON.stringify(used.slice(-140))); } catch (e) {}
+  return f;
+}
+let turn = 0, fraseI;
+function rotateFrase() {
+  const tipo = turn++ % 2 ? 'cita' : 'refran', f = pickFrase(tipo);
+  ['ftext', 'fsub'].forEach(id => $(id).classList.add('fade'));
+  setTimeout(() => {
+    $('fkind').textContent = tipo === 'cita' ? 'Cita célebre' : 'Refrán del momento';
+    $('ftext').textContent = '«' + f.texto + '»';
+    $('fsub').textContent = tipo === 'cita' ? '— ' + f.autor : f.significado;
+    ['ftext', 'fsub'].forEach(id => $(id).classList.remove('fade'));
+  }, 700);
+}
+function restartFrases() { clearInterval(fraseI); fraseI = setInterval(rotateFrase, CONFIG.fraseSeconds * 1000); }
+
+/* ---------- Hojas desplegables ---------- */
+const PREVIEW = /claude|anthropic/.test(location.hostname);
+let sheetKind = '';
+function embed(box, url) {
+  if (PREVIEW) { box.innerHTML = '<div class="ph"><b>España en datos</b><span>Aquí irá tu web en vivo. La vista previa de Claude no deja cargar otras webs; en el marco, sí. Toca para verla en grande.</span></div>'; return; }
+  const f = document.createElement('iframe'); f.src = url; box.appendChild(f);
+}
+function openSheet(kind) {
+  sheetKind = kind; const sh = $('sheet');
+  sh.classList.toggle('full', kind === 'espana');
+  if (kind === 'tiempo') $('sheetIn').innerHTML = weatherSheet();
+  else if (kind === 'agenda') { calMonth = null; calSel = null; $('sheetIn').innerHTML = calSheet(); }
+  else { $('sheetIn').innerHTML = ''; embed($('sheetIn'), CONFIG.espanaUrl); }
+  sh.scrollTop = 0; document.body.classList.add('sheet');
+}
+function closeSheet() {
+  const was = sheetKind; sheetKind = ''; document.body.classList.remove('sheet');
+  if (was === 'espana') setTimeout(() => { if (!sheetKind) $('sheetIn').innerHTML = ''; }, 600);
+}
+
+/* ---------- Modo espera: reloj + frases, alternando con España en datos ---------- */
+let sbScene = 0, sbTimer, sbi = 0;
+function sbNext() {
+  clearTimeout(sbTimer); const b = document.body.classList; if (!b.contains('standby')) return;
+  const data = sbScene++ % 2 === 1 && !!CONFIG.espanaUrl && !b.contains('night');
+  if (data && !$('sbdata').children.length) embed($('sbdata'), CONFIG.espanaUrl);
+  b.toggle('sbdata', data);
+  sbTimer = setTimeout(sbNext, (data ? CONFIG.standbyDatosSeconds : CONFIG.standbyFrasesSeconds) * 1000);
+}
+function rotateStandby() {
+  const card = $('sbcard'); card.classList.add('fade');
+  setTimeout(() => {
+    const cita = sbi++ % 2 === 1, f = pickFrase(cita ? 'cita' : 'refran');
+    $('sbk').textContent = cita ? 'Cita' : 'Refrán'; $('sbv').textContent = '«' + f.texto + '»'; $('sbs').textContent = cita ? '— ' + f.autor : f.significado;
+    card.classList.remove('fade');
+  }, 900);
+}
+
+/* ---------- Estados: arranque, espera, noche, solo fotos ---------- */
+let idleT, wokeAt = 0;
+function goStandby() { closeSheet(); document.body.classList.remove('fotos'); document.body.classList.add('standby'); sbScene = 0; sbNext(); }
+function wake() {
+  const b = document.body.classList;
+  if (b.contains('standby') || b.contains('fotos')) wokeAt = Date.now();
+  if (b.contains('night') && !b.contains('nightAuto')) { b.remove('night'); dim(false); }
+  b.remove('standby', 'fotos', 'sbdata'); clearTimeout(sbTimer);
+  clearTimeout(idleT); idleT = setTimeout(goStandby, CONFIG.idleSeconds * 1000);
+}
+const fresh = () => Date.now() - wokeAt > 500;
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
+function launch(name) {
+  const pkg = CONFIG.apps[name];
+  if (isFully) { try { fully.startApplication(pkg); return; } catch (e) {} }
+  toast(name === 'frameo' ? 'En el marco se abriría Frameo' : 'En el marco se abriría YouTube (SmartTube)');
+}
+let booted = false;
+function enterPanel() { if (booted) return; booted = true; $('boot').classList.add('hide'); wake(); }
+function act(go, ev) {
+  if (ev) ev.stopPropagation();
+  if (booted && !fresh()) return;
+  if (go === 'frameo' || go === 'youtube') return launch(go);
+  if (go === 'espana') return openSheet('espana');
+  if (go === 'fotos') { document.body.classList.add('fotos'); toast('Toca la pantalla para volver'); clearTimeout(idleT); return; }
+  if (go === 'noche') { document.body.classList.add('night'); goStandby(); dim(true); }
+}
+document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', e => act(b.dataset.go, e)));
+$('pickPanel').addEventListener('click', e => { e.stopPropagation(); enterPanel(); });
+$('weather').addEventListener('click', () => { if (fresh()) openSheet('tiempo'); });
+$('esp').addEventListener('click', () => { if (fresh()) openSheet('espana'); });
+$('cal').addEventListener('click', () => { if (fresh()) openSheet('agenda'); });
+$('frase').addEventListener('click', () => { if (fresh()) { rotateFrase(); restartFrases(); } });
+$('sheetIn').addEventListener('click', e => {
+  if (sheetKind !== 'agenda') return;
+  const d = e.target.closest('[data-day]'), n = e.target.closest('[data-nav]');
+  if (d) calSel = d.dataset.day;
+  if (n) calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + Number(n.dataset.nav), 1);
+  if (d || n) $('sheetIn').innerHTML = calSheet();
+});
+$('close').addEventListener('click', e => { e.stopPropagation(); closeSheet(); });
+$('veil').addEventListener('click', closeSheet);
+document.addEventListener('pointerdown', () => { if (booted) wake(); });
+document.addEventListener('keydown', e => { if (!booted && e.key === 'Enter') enterPanel(); if (e.key === 'Escape') closeSheet(); });
+
+/* ---------- Arranque ---------- */
+sizeFx(); addEventListener('resize', sizeFx);
+tick(); setInterval(tick, 1000);
+showSlide(); loadWeather(); loadGoogle();
+if (CONFIG.espanaUrl) embed($('espIn'), CONFIG.espanaUrl + '#widget'); else $('esp').style.display = 'none';
+setInterval(loadWeather, 15 * 60000); setInterval(loadGoogle, 10 * 60000);
+rotateFrase(); restartFrases();
+rotateStandby(); setInterval(rotateStandby, 15000);
+loopFx();
+requestAnimationFrame(() => requestAnimationFrame(() => { $('ringp').style.strokeDashoffset = '100'; }));
+setTimeout(enterPanel, CONFIG.bootSeconds * 1000);
+}
+</script>
+<style>
+@media (orientation:portrait){
+#ui{grid-template-columns:1fr;grid-template-rows:auto auto auto auto auto;grid-template-areas:"clock" "weather" "esp" "cal" "frase" "dock";padding:3vh 5vw;overflow:auto}
+#hm{font-size:13vh}#frase{max-width:none}
+.btn{width:9vh;height:9vh;margin:0 1.5vw;font-size:1.4vh;border-radius:20px}.btn svg{width:4vh;height:4vh}
+#boot .row{flex-direction:column}.pick{width:70vw;height:26vh;margin:1.5vh 0}
+#sbclock{font-size:18vh}.calwrap{grid-template-columns:1fr}.cd{height:7vh}#sbv{font-size:5vh}#sbv.q{font-size:3.2vh}
+}
+</style>
+</body>
+</html>
